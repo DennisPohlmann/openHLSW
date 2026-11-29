@@ -722,5 +722,6 @@
  "Transport:": "Aktarım:",
  "Detected automatically:": "Otomatik algılanır:",
  "RCON:": "RCON:",
- "The game server must allow {transport} on these ports in its firewall.": "Oyun sunucusu güvenlik duvarında bu portlarda {transport} trafiğine izin vermelidir."
+ "The game server must allow {transport} on these ports in its firewall.": "Oyun sunucusu güvenlik duvarında bu portlarda {transport} trafiğine izin vermelidir.",
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linux ve FreeBSD'de Wayland altındaki başlık çubuğu metnini FreeType (FreeType License veya GPL-2.0-or-later, burada GPL kapsamında kullanılır) ve sistemin Fontconfig'i ile çizer."
 }

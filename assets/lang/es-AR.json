@@ -717,5 +717,6 @@
  "Transport:": "Transporte:",
  "Detected automatically:": "Detectado automáticamente:",
  "RCON:": "RCON:",
- "The game server must allow {transport} on these ports in its firewall.": "El servidor de juego debe permitir {transport} en estos puertos en su firewall."
+ "The game server must allow {transport} on these ports in its firewall.": "El servidor de juego debe permitir {transport} en estos puertos en su firewall.",
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "En Linux y FreeBSD, la barra de título bajo Wayland dibuja su texto con FreeType (FreeType License o GPL-2.0-or-later, usado acá bajo la GPL) y el Fontconfig del sistema."
 }

@@ -713,5 +713,6 @@
  "Transport:": "Prenos:",
  "Detected automatically:": "Rozpoznáva sa automaticky:",
  "RCON:": "RCON:",
- "The game server must allow {transport} on these ports in its firewall.": "Herný server musí vo svojom firewalle povoliť {transport} na týchto portoch."
+ "The game server must allow {transport} on these ports in its firewall.": "Herný server musí vo svojom firewalle povoliť {transport} na týchto portoch.",
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "V Linuxe a FreeBSD vykresľuje záhlavie okna pod Waylandom svoj text pomocou FreeType (FreeType License alebo GPL-2.0-or-later, tu použité pod GPL) a systémového Fontconfigu."
 }

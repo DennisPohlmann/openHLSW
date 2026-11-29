@@ -724,5 +724,6 @@
  "Transport:": "Átvitel:",
  "Detected automatically:": "Automatikusan felismerve:",
  "RCON:": "RCON:",
- "The game server must allow {transport} on these ports in its firewall.": "A játékszerver tűzfalának engedélyeznie kell a(z) {transport} forgalmat ezeken a portokon."
+ "The game server must allow {transport} on these ports in its firewall.": "A játékszerver tűzfalának engedélyeznie kell a(z) {transport} forgalmat ezeken a portokon.",
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linuxon és FreeBSD-n a címsor Wayland alatt a FreeType (FreeType License vagy GPL-2.0-or-later, itt a GPL alapján használva) és a rendszer Fontconfig könyvtára segítségével rajzolja a szövegét."
 }

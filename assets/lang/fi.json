@@ -729,5 +729,6 @@
  "Transport:": "Siirto:",
  "Detected automatically:": "Tunnistetaan automaattisesti:",
  "RCON:": "RCON:",
- "The game server must allow {transport} on these ports in its firewall.": "Pelipalvelimen palomuurin on sallittava {transport} näissä porteissa."
+ "The game server must allow {transport} on these ports in its firewall.": "Pelipalvelimen palomuurin on sallittava {transport} näissä porteissa.",
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linuxissa ja FreeBSD:ssä otsikkopalkki piirtää Waylandissa tekstinsä FreeTypellä (FreeType License tai GPL-2.0-or-later, tässä käytetty GPL:n alaisena) ja järjestelmän Fontconfigilla."
 }

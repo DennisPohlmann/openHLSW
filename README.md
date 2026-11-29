@@ -358,4 +358,4 @@ with any game publisher. The license and these notices are also shown in the pro
 **? → License**.
 The Wayland title bar on Linux and FreeBSD draws its text with FreeType (FreeType License or
 GPL-2.0-or-later, used here under the GPL; built into the Linux packages) and the system's
-Fontconfig; the program's license page does not list FreeType yet.
+Fontconfig; the program's license page lists it too.

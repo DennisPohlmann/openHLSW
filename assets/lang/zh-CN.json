@@ -734,5 +734,6 @@
  "Transport:": "传输：",
  "Detected automatically:": "自动检测：",
  "RCON:": "RCON：",
- "The game server must allow {transport} on these ports in its firewall.": "游戏服务器必须在其防火墙中允许这些端口的 {transport}。"
+ "The game server must allow {transport} on these ports in its firewall.": "游戏服务器必须在其防火墙中允许这些端口的 {transport}。",
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "在 Linux 和 FreeBSD 上，Wayland 下的标题栏使用 FreeType（FreeType License 或 GPL-2.0-or-later，此处依 GPL 使用）和系统的 Fontconfig 绘制文字。"
 }

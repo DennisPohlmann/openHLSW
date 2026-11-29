@@ -1458,6 +1458,13 @@ fn license_view(ui: &mut Ui) {
              (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of \
              your system. Server locations come from ip-api.com."),
         );
+        if cfg!(all(unix, not(target_os = "macos"))) {
+            ui.label(tr!(
+                "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType \
+                 (FreeType License or GPL-2.0-or-later, used here under the GPL) and the \
+                 system's Fontconfig."
+            ));
+        }
         ui.add_space(8.0);
         egui::CollapsingHeader::new(tr!("GNU General Public License v3.0 (full text)"))
             .default_open(false)
