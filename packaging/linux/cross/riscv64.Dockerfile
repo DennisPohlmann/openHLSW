@@ -11,7 +11,7 @@ RUN sed -i 's/^deb /deb [arch=amd64] /' /etc/apt/sources.list \
  && dpkg --add-architecture riscv64 \
  && apt-get update \
  && apt-get install --assume-yes --no-install-recommends \
-        ca-certificates pkg-config make \
+        ca-certificates pkg-config make gcc libc6-dev \
         gcc-riscv64-linux-gnu g++-riscv64-linux-gnu libc6-dev-riscv64-cross \
         libfontconfig1-dev:riscv64 \
  && rm -rf /var/lib/apt/lists/*
