@@ -35,4 +35,5 @@ All changes are marked with `openHLSW` in the code.
 
 When egui is updated, copy the new versions of both crates from crates.io (or the egui
 repository) into this folder, apply the changes above again and bump the versions in
-`Cargo.toml`. Remove the `[patch.crates-io]` section to go back to the stock crates.
+`Cargo.toml`. openHLSW also uses `skrifa` and `vello_cpu` directly (font preview in the
+settings); keep their versions in `Cargo.toml` on the ones the vendored epaint uses. Remove the `[patch.crates-io]` section to go back to the stock crates.

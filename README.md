@@ -36,7 +36,8 @@ Ready-made packages are on the [releases page](https://github.com/DennisPohlmann
 - **Windows**: the `.msi` lets you choose the folder and adds a Start menu entry; updates
   keep your settings. The portable `.zip` runs from any folder.
 - **Linux**: `.deb` / `.rpm` add a desktop entry; the binaries also run on older
-  distributions. For servers and machines without a display there is
+  distributions (glibc 2.18 or newer on x86_64 / aarch64, glibc 2.30 on riscv64, e.g. Ubuntu
+  20.04 / Debian 11). For servers and machines without a display there is
   `openhlsw-headless` (`.deb` / `.rpm`, and `openhlsw-headless-v…-linux-….tar.gz`): only
   the console tool `openhlsw-tui` and `openhlsw-cli`, no GUI and no X11 / Wayland / OpenGL
   libraries needed. Install either `openhlsw` or `openhlsw-headless`; the full package
@@ -248,12 +249,13 @@ cargo build --release
 This builds `openhlsw` (the GUI), `openhlsw-tui` (console tool) and `openhlsw-cli` in
 `target/release/`.
 Linux needs the OpenGL, X11 and Wayland development packages, e.g. on Debian / Ubuntu
-`sudo apt install libxkbcommon-dev libgl1-mesa-dev libwayland-dev libfontconfig1-dev`; FreeBSD
+`sudo apt install pkg-config libxkbcommon-dev libgl1-mesa-dev libwayland-dev libfontconfig1-dev`; FreeBSD
 `pkg install pkgconf libX11 libxkbcommon fontconfig freetype2`.
 
 **Checks before a push**: `tools/check-all.sh` runs clippy and the tests and compiles for
 every system the packages are built for (Windows, macOS, Linux aarch64 / riscv64, FreeBSD;
-add the Rust targets once as the script tells you). `git config core.hooksPath tools/hooks`
+add the Rust targets once as the script tells you); `tools/check-all.sh --full` also builds the
+Linux packages' binaries with [cross](https://github.com/cross-rs/cross) (needs Docker or Podman). `git config core.hooksPath tools/hooks`
 runs it before every `git push`. It does not cover linking for Windows / macOS or the
 installers; CI builds those on every push.
 
@@ -266,7 +268,8 @@ kept 7 days). Releases are made on demand only: run the workflow manually on `ma
 (minor), `fix` / `perf` (patch) or breaking change (major) sets the version in
 `Cargo.toml` and `Cargo.lock`, writes `CHANGELOG.md`, tags `vX.Y.Z` and publishes a GitHub
 release with all packages and their `.sha256` files. Never tag by hand. Packaging files are in `packaging/`
-(Linux desktop entry and Flatpak, WiX installer, macOS `Info.plist`).
+(Linux desktop entry and Flatpak, WiX installer, macOS `Info.plist`, the riscv64 build image
+for cross in `packaging/linux/cross/`, see `Cross.toml`).
 A macOS job that gets no runner is re-run automatically (`retry-macos.yml`, from the second
 attempt on the Intel runners). The packages are added to the release once every package
 job has succeeded; re-running a release run adds only what the release still lacks.
@@ -353,3 +356,6 @@ artwork of the respective games, all rights belong to their owners, see
 Apache-2.0; the console tool uses ratatui and crossterm (MIT). openHLSW includes no fonts. openHLSW is not affiliated with the original HLSW or
 with any game publisher. The license and these notices are also shown in the program under
 **? → License**.
+The Wayland title bar on Linux and FreeBSD draws its text with FreeType (FreeType License or
+GPL-2.0-or-later, used here under the GPL; built into the Linux packages) and the system's
+Fontconfig; the program's license page does not list FreeType yet.
