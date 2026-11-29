@@ -53,8 +53,10 @@ cargo fmt --check >/dev/null 2>&1 || echo "note: cargo fmt would reformat files 
 
 step "clippy (linux x86_64)" cargo clippy --all-targets --quiet -- -D warnings
 step "tests" cargo test --quiet
+# The Wayland title bar links Fontconfig; checking (not linking) for another target may use
+# this machine's pkg-config files.
 for t in "${TARGETS[@]}"; do
-    step "check $t" cargo check --quiet --bins --target "$t"
+    step "check $t" env PKG_CONFIG_ALLOW_CROSS=1 cargo check --quiet --bins --target "$t"
 done
 
 if ((full)); then

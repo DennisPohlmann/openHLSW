@@ -47,6 +47,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+      # Fontconfig for the Wayland title bar (winit -> sctk-adwaita -> crossfont).
+      - run: sudo apt-get update && sudo apt-get install --yes libfontconfig1-dev
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
 
@@ -416,7 +418,8 @@ jobs:
         shell: bash
         run: echo "version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
 
-      # Native build in a FreeBSD VM (Rust from rustup, X11 / Wayland / GL are loaded at runtime).
+      # Native build in a FreeBSD VM (Rust from rustup, X11 / Wayland / GL are loaded at runtime,
+      # Fontconfig and FreeType are linked for the Wayland title bar).
       - name: Build and package in FreeBSD
         uses: vmactions/freebsd-vm@v1
         env:
@@ -426,7 +429,7 @@ jobs:
           envs: VERSION
           usesh: true
           prepare: |
-            pkg install -y curl pkgconf libX11 libxkbcommon
+            pkg install -y curl pkgconf libX11 libxkbcommon fontconfig freetype2
           run: |
             set -eu
             curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal

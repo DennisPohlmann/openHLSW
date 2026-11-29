@@ -1,0 +1,20 @@
+# cross (Linux package builds in .github/workflows/build.yml and tools/check-all.sh --full):
+# the Wayland title bar (winit -> sctk-adwaita -> crossfont) links Fontconfig of the target.
+[target.x86_64-unknown-linux-gnu]
+pre-build = [
+    "dpkg --add-architecture $CROSS_DEB_ARCH",
+    "apt-get update && apt-get install --assume-yes libfontconfig1-dev:$CROSS_DEB_ARCH",
+]
+
+[target.aarch64-unknown-linux-gnu]
+pre-build = [
+    "dpkg --add-architecture $CROSS_DEB_ARCH",
+    "apt-get update && apt-get install --assume-yes libfontconfig1-dev:$CROSS_DEB_ARCH",
+]
+
+# The cross 0.2.5 image for riscv64 is Ubuntu 18.04, which has no riscv64 packages
+# (libfontconfig1-dev:riscv64); the newer cross-rs images are Ubuntu 24.04 (glibc 2.39).
+# So riscv64 builds in an own Ubuntu 20.04 image (glibc 2.31): the binaries need glibc 2.30
+# (before: 2.27), which every riscv64 distribution with Ubuntu 20.04 / Debian 11 or newer has.
+[target.riscv64gc-unknown-linux-gnu]
+dockerfile = "packaging/linux/cross/riscv64.Dockerfile"

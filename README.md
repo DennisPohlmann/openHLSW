@@ -248,8 +248,8 @@ cargo build --release
 This builds `openhlsw` (the GUI), `openhlsw-tui` (console tool) and `openhlsw-cli` in
 `target/release/`.
 Linux needs the OpenGL, X11 and Wayland development packages, e.g. on Debian / Ubuntu
-`sudo apt install libxkbcommon-dev libgl1-mesa-dev libwayland-dev`; FreeBSD
-`pkg install pkgconf libX11 libxkbcommon`.
+`sudo apt install libxkbcommon-dev libgl1-mesa-dev libwayland-dev libfontconfig1-dev`; FreeBSD
+`pkg install pkgconf libX11 libxkbcommon fontconfig freetype2`.
 
 **Checks before a push**: `tools/check-all.sh` runs clippy and the tests and compiles for
 every system the packages are built for (Windows, macOS, Linux aarch64 / riscv64, FreeBSD;
