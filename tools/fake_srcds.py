@@ -370,7 +370,7 @@ class Server:
             threading.Thread(target=self.rcon_loop, daemon=True).start()
         threading.Thread(target=self.chatter, daemon=True).start()
         threading.Thread(target=self.report, daemon=True).start()
-        print(f"fake srcds '{self.args.name}' on {self.args.host}:{self.args.port} (rcon password '{self.args.password}')")
+        print(f"fake srcds '{self.args.name}' on {self.args.host}:{self.args.port} (rcon password from --password)")
         while True:
             time.sleep(3600)
 
