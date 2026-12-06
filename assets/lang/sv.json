@@ -87,7 +87,7 @@
  "Change Level": "Byt bana",
  "Change Value": "Ändra värde",
  "Change Value...": "Ändra värde...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "Byta bana till '{map}'?\n\nRcon-kommando: 'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "Byta bana till '{map}'?\n\nRcon-kommando: '{command}'",
  "Changelog": "Ändringslogg",
  "Changing level to {map}": "Byter bana till {map}",
  "Changing level to {map}…": "Byter bana till {map}…",

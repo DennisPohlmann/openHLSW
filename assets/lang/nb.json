@@ -87,7 +87,7 @@
  "Change Level": "Bytt brett",
  "Change Value": "Endre verdi",
  "Change Value...": "Endre verdi...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "Bytte kart til '{map}'?\n\nRcon-kommando: 'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "Bytte kart til '{map}'?\n\nRcon-kommando: '{command}'",
  "Changelog": "Endringslogg",
  "Changing level to {map}": "Bytter brett til {map}",
  "Changing level to {map}…": "Bytter brett til {map}…",

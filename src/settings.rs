@@ -627,6 +627,8 @@ pub struct Settings {
     pub autocomplete: bool,
     pub log_on_map_change: bool,
     pub kick_all_on_map_change: bool,
+    /// Change the level with `amx_map` / `sm_map` when the server has AMX Mod X / SourceMod.
+    pub change_level_with_admin_plugin: bool,
     // Connections
     /// Receive server logs on `log_port`; otherwise on a free port chosen at start.
     pub fixed_log_port: bool,
@@ -848,6 +850,7 @@ impl Default for Settings {
             autocomplete: true,
             log_on_map_change: true,
             kick_all_on_map_change: false,
+            change_level_with_admin_plugin: false,
             fixed_log_port: false,
             log_port: 27500,
             upnp: true,

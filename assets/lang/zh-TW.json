@@ -89,7 +89,7 @@
  "Change Level": "更換地圖",
  "Change Value": "變更值",
  "Change Value...": "變更值...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "將地圖變更為 '{map}'？\n\nRcon 指令：'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "將地圖變更為 '{map}'？\n\nRcon 指令：'{command}'",
  "Changelog": "更新記錄",
  "Changing level to {map}": "正在更換地圖為 {map}",
  "Changing level to {map}…": "正在更換地圖為 {map}…",

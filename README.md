@@ -105,7 +105,9 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
 - Chat with Admin Notification (switch D shows the date, S scrolls along, X clears it,
   the window button opens the big window), Ban List (with the Global ID Database),
   Change Level (maps side by side in a grid; the search takes part of a name or a pattern
-  with `*` and `?`, such as `de_*`; arrow keys and Enter work too).
+  with `*` and `?`, such as `de_*`; arrow keys and Enter work too; on servers with AMX Mod X
+  or SourceMod, "Change with amx_map" / "Change with sm_map" changes the level through the
+  admin plugin, which announces and logs the change).
 - The console history keeps the last 200 commands across restarts; commands that may carry
   a secret (`rcon_password`, `sv_password`, `login`, `sv_setsteamaccount`,
   `rcon <password> ...`, anything containing "password", "passwd" or "token") stay in the
