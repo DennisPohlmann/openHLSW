@@ -210,17 +210,21 @@ impl RconClient {
 
 /// GoldSrc (Half-Life 1) RCON over UDP:
 /// `challenge rcon` → `challenge rcon <n>`, then `rcon <n> "<password>" <command>`.
-/// Answers are 'l' packets (sometimes split); there is no end marker, so a response is
-/// complete once the server stays quiet for a moment.
+/// Answers are 'l' packets (sometimes split) without an end marker, and a slow command
+/// (`maps *` can take 10 s and more) answers in parts. So every command is followed by
+/// `echo <marker>`: HLDS runs RCON commands in the order they arrive, and the marker's
+/// answer comes only after all output of the command.
 pub struct GoldSrcRcon {
     socket: std::net::UdpSocket,
     password: String,
     challenge: String,
     timeout: Duration,
+    /// Number in the end marker, new for every command.
+    marker: u32,
 }
 
-const GOLDSRC_QUIET: Duration = Duration::from_millis(300);
-const GOLDSRC_NO_OUTPUT: Duration = Duration::from_millis(1200);
+/// Start of the end marker; lines starting with it never reach the caller.
+const GOLDSRC_MARKER: &str = "openHLSW-end-";
 
 impl GoldSrcRcon {
     /// Gets a challenge and checks the password.
@@ -236,6 +240,7 @@ impl GoldSrcRcon {
             password: password.to_string(),
             challenge: String::new(),
             timeout,
+            marker: 0,
         };
         client.fetch_challenge()?;
         // A harmless command: HLDS answers "Bad rcon_password." if the password is wrong.
@@ -338,30 +343,28 @@ impl GoldSrcRcon {
     }
 
     fn exec_once(&mut self, command: &str) -> Result<String, RconError> {
-        let request = format!(
-            "rcon {} \"{}\" {command}\n",
-            self.challenge,
-            self.password.replace('"', "")
-        );
-        self.send_raw(request.as_bytes())?;
-
+        let password = self.password.replace('"', "");
+        self.marker = self.marker.wrapping_add(1);
+        let marker = format!("{GOLDSRC_MARKER}{}", self.marker);
         let mut buf = vec![0u8; 65536];
+        // Leftovers of an earlier command (the second "Bad challenge", a late marker).
+        for _ in 0..256 {
+            if self.recv(&mut buf, Duration::ZERO)?.is_none() {
+                break;
+            }
+        }
+        self.send_raw(format!("rcon {} \"{password}\" {command}\n", self.challenge).as_bytes())?;
+        self.send_raw(format!("rcon {} \"{password}\" echo {marker}\n", self.challenge).as_bytes())?;
+
         let mut output = Vec::new();
         let mut splits: std::collections::HashMap<u32, Vec<(u8, u8, Vec<u8>)>> =
             std::collections::HashMap::new();
-        let mut got_any = false;
         let mut received = 0usize;
-        let started = std::time::Instant::now();
-        let mut last = started;
+        let mut last = std::time::Instant::now();
         loop {
-            let wait = if got_any {
-                GOLDSRC_QUIET.saturating_sub(last.elapsed())
-            } else {
-                // Commands without output (say, kick, ...) send nothing at all.
-                GOLDSRC_NO_OUTPUT
-                    .min(self.timeout)
-                    .saturating_sub(started.elapsed())
-            };
+            // No marker (server gone, changing level): after `timeout` without a packet,
+            // take what has arrived.
+            let wait = self.timeout.saturating_sub(last.elapsed());
             if wait.is_zero() {
                 break;
             }
@@ -394,15 +397,27 @@ impl GoldSrcRcon {
             } else {
                 None
             };
-            got_any = true;
             last = std::time::Instant::now();
             if let Some(p) = payload
                 && let Some(text) = p.strip_prefix(b"l")
             {
                 output.extend(text.iter().copied().filter(|&b| b != 0));
+                let text = crate::a2s::decode_text(&output);
+                if text.lines().any(|l| l.trim() == marker)
+                    || text.trim().starts_with("Bad rcon_password")
+                    || text.trim().starts_with("Bad challenge")
+                    || text.trim().starts_with("You have been banned")
+                {
+                    break;
+                }
             }
         }
-        Ok(crate::a2s::decode_text(&output))
+        // Drop our marker, and late markers of earlier commands that timed out.
+        let text = crate::a2s::decode_text(&output);
+        Ok(text
+            .split_inclusive('\n')
+            .filter(|l| !l.trim().starts_with(GOLDSRC_MARKER))
+            .collect())
     }
 }
 
@@ -494,20 +509,65 @@ mod tests {
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
             let mut buf = [0u8; 1400];
-            for _ in 0..2 {
+            for _ in 0..3 {
                 let (n, from) = socket.recv_from(&mut buf).unwrap();
                 let text = String::from_utf8_lossy(&buf[4..n]).to_string();
-                let answer: &[u8] = if text.starts_with("challenge rcon") {
-                    b"\xFF\xFF\xFF\xFFchallenge rcon 12345\n\0"
+                let answer = if text.starts_with("challenge rcon") {
+                    "challenge rcon 12345\n".to_string()
                 } else {
                     assert!(text.starts_with(&expected), "{text}");
-                    b"\xFF\xFF\xFF\xFFlopenHLSW\n\0"
+                    // `echo openHLSW` and the end marker: answer with the echoed word.
+                    format!("l{}\n", text.trim_end().rsplit(' ').next().unwrap())
                 };
-                socket.send_to(answer, from).unwrap();
+                let mut packet = vec![0xFF; 4];
+                packet.extend(answer.bytes());
+                packet.push(0);
+                socket.send_to(&packet, from).unwrap();
             }
         });
         let client = GoldSrcRcon::connect(addr, &password, Duration::from_secs(2));
         assert!(client.is_ok(), "{:?}", client.err());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn goldsrc_slow_answer_is_complete() {
+        // `maps *` on a slow HLDS: the answer comes in parts with long pauses, then the
+        // answer to the end marker.
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let addr = socket.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let mut buf = [0u8; 1400];
+            let reply = |from, text: &str| {
+                let mut p = vec![0xFF; 4];
+                p.extend(text.bytes());
+                p.push(0);
+                socket.send_to(&p, from).unwrap();
+            };
+            for _ in 0..5 {
+                let (n, from) = socket.recv_from(&mut buf).unwrap();
+                let text = String::from_utf8_lossy(&buf[4..n]).trim_end().to_string();
+                let last = text.rsplit(' ').next().unwrap().to_string();
+                if text.starts_with("challenge rcon") {
+                    reply(from, "challenge rcon 12345\n");
+                } else if text.ends_with("maps *") {
+                    reply(from, "lDir:  maps/*.bsp\ncrossfire.bsp\n");
+                    std::thread::sleep(Duration::from_millis(900));
+                    reply(from, "ldod_anzio.bsp\n");
+                    std::thread::sleep(Duration::from_millis(900));
+                    reply(from, "ldod_avalanche.bsp\n");
+                } else {
+                    // echo
+                    reply(from, &format!("l{last}\n"));
+                }
+            }
+        });
+        let mut client = GoldSrcRcon::connect(addr, &test_password(), Duration::from_secs(3))
+            .expect("connect");
+        assert_eq!(
+            client.exec("maps *").unwrap(),
+            "Dir:  maps/*.bsp\ncrossfire.bsp\ndod_anzio.bsp\ndod_avalanche.bsp\n"
+        );
         server.join().unwrap();
     }
 
