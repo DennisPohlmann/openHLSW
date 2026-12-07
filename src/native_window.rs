@@ -82,8 +82,15 @@ impl<'a> NativeWindow<'a> {
         // Content size measured in the last frame: windows that are not resizable fit it.
         let memory = egui::Id::unique(("dialog_size", id));
         let measured: Option<egui::Vec2> = ctx.data(|d| d.get_temp(memory));
+        // Some window managers count their title bar into the size we ask for (seen on
+        // Linux desktops): the content then gets less height than asked and the buttons of a
+        // message box are cut off. Measured once, added to every fitted dialog.
+        let fix_id = egui::Id::unique("dialog_height_fix");
+        let (fix, sent_at): (f32, Option<f64>) =
+            ctx.data(|d| d.get_temp(fix_id)).unwrap_or((0.0, None));
+        let now = ctx.input(|i| i.time);
         let inner = match (size, measured) {
-            (_, Some(m)) if !resizable => m,
+            (_, Some(m)) if !resizable => m + egui::vec2(0.0, fix),
             (Some(s), _) if s.y > 0.0 => s,
             (Some(s), _) => egui::vec2(s.x, 200.0),
             (None, _) => egui::vec2(360.0, 160.0),
@@ -106,6 +113,7 @@ impl<'a> NativeWindow<'a> {
         let mut result = None;
         let mut close = false;
         let mut new_size = None;
+        let mut shortfall = None;
         ctx.show_viewport_immediate(id, builder, |ui, class| {
             let mut content = |ui: &mut Ui| {
                 if let Some(add) = add.take() {
@@ -131,14 +139,36 @@ impl<'a> NativeWindow<'a> {
                         let want = egui::vec2(want.x.ceil(), want.y.ceil());
                         if measured.is_none_or(|old| (old - want).length() > 1.0) {
                             new_size = Some(want);
+                        } else if fix == 0.0 && sent_at.is_some_and(|t| now - t > 0.3) {
+                            // Asked for `want` a while ago, still smaller: the title bar.
+                            let missing = want.y - ui.ctx().content_rect().height();
+                            if (2.0..100.0).contains(&missing) {
+                                shortfall = Some((want, missing.ceil()));
+                            }
                         }
                     }
                 });
         });
-        if let Some(size) = new_size {
-            ctx.data_mut(|d| d.insert_temp(memory, size));
-            ctx.send_viewport_cmd_to(id, egui::ViewportCommand::InnerSize(size));
+        if let Some((size, missing)) = shortfall {
+            ctx.data_mut(|d| d.insert_temp(fix_id, (missing, None::<f64>)));
+            ctx.send_viewport_cmd_to(
+                id,
+                egui::ViewportCommand::InnerSize(size + egui::vec2(0.0, missing)),
+            );
             ctx.request_repaint();
+        }
+        if let Some(size) = new_size {
+            ctx.data_mut(|d| {
+                d.insert_temp(memory, size);
+                d.insert_temp(fix_id, (fix, Some(now)));
+            });
+            ctx.send_viewport_cmd_to(
+                id,
+                egui::ViewportCommand::InnerSize(size + egui::vec2(0.0, fix)),
+            );
+            ctx.request_repaint();
+            // Look again once the window manager has applied the size.
+            ctx.request_repaint_after(std::time::Duration::from_millis(400));
         }
         if close && let Some(open) = open {
             *open = false;
