@@ -75,6 +75,13 @@ For Source servers the TCP game port must be open as well as the UDP one.
 openHLSW only logs in when you click **Test** (or press Enter) in *Rcon Config*, because
 servers ban addresses after a few failed logins.
 
+With RCON, `status` adds ping, loss, Steam ID and IP to the players. **Counter-Strike 2**
+answers the player query without players, so there the player list itself comes from
+`status` (no score), refreshed by *Auto Update Status* (every 30 s by default; the console
+tool `openhlsw-tui` asks every 30 s while an RCON session is open). *Change Level* lists
+the maps of `maps *`; with AMX Mod X or SourceMod it can change the level with `amx_map` /
+`sm_map` instead of `changelevel`.
+
 Other games that answer Valve A2S on the game port ("maybe" in the table) are treated
 like Source servers: openHLSW tries Source RCON on the game port. That works only if the
 game's own RCON listens there and speaks Source RCON; check the game's server

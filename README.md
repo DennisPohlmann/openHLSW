@@ -43,28 +43,63 @@ Ready-made packages are on the [releases page](https://github.com/DennisPohlmann
   libraries needed. Install either `openhlsw` or `openhlsw-headless`; the full package
   already contains both tools. Flatpak: `flatpak install --user openhlsw-…flatpak`.
 - **Linux package repository** (APT and DNF, signed, x86_64 / aarch64 / riscv64): the
-  `.deb` / `.rpm` packages add it themselves, so after the first install `sudo apt update &&
-  sudo apt upgrade` or `sudo dnf upgrade` keep openHLSW current. To set it up before
-  installing:
+  `.deb` / `.rpm` packages from v0.12.0 on add it themselves: they install the repository
+  file (`/etc/apt/sources.list.d/openhlsw.list` or `/etc/yum.repos.d/openhlsw.repo`) and
+  the public signing key, so after installing one downloaded package `sudo apt update &&
+  sudo apt upgrade` or `sudo dnf upgrade` keep openHLSW current. Packages up to v0.11.0
+  do not; install a newer one once or set the repository up by hand.
+
+  To install straight from the repository, without downloading a package first, add the
+  key and the repository file by hand. Both go to the same paths the packages use, so a
+  later package install takes them over unchanged. The key is the one the packages bring;
+  its fingerprint is
+
+  ```
+  7292 E9DD D13E 0C09 8E36  8C95 374F 7766 00B4 38CF   (openHLSW Package Signing)
+  ```
+
+  *Debian, Ubuntu (APT)*:
 
   ```sh
-  # Debian, Ubuntu
+  # 1. Download the public key (APT reads the armored .asc file directly)
   sudo curl -fsSLo /usr/share/keyrings/openhlsw-archive-keyring.asc \
     https://dennispohlmann.github.io/openHLSW/openhlsw-archive-keyring.asc
-  echo "deb [signed-by=/usr/share/keyrings/openhlsw-archive-keyring.asc] https://dennispohlmann.github.io/openHLSW/apt stable main" \
-    | sudo tee /etc/apt/sources.list.d/openhlsw.list
+  # 2. Check that the fingerprint shown is the one above
+  gpg --show-keys --with-fingerprint /usr/share/keyrings/openhlsw-archive-keyring.asc
+  # 3. Add the repository; its line names the key with
+  #    signed-by=/usr/share/keyrings/openhlsw-archive-keyring.asc, so APT trusts this key
+  #    for this repository only
+  sudo curl -fsSLo /etc/apt/sources.list.d/openhlsw.list \
+    https://raw.githubusercontent.com/DennisPohlmann/openHLSW/main/packaging/linux/repo/openhlsw.list
+  # 4. Install
   sudo apt update && sudo apt install openhlsw        # or openhlsw-headless
+  ```
 
-  # Fedora, RHEL and other distributions with DNF
-  sudo curl -fsSLo /etc/yum.repos.d/openhlsw.repo \
-    https://raw.githubusercontent.com/DennisPohlmann/openHLSW/main/packaging/linux/repo/openhlsw.repo
+  *Fedora, RHEL and other distributions with DNF*:
+
+  ```sh
+  # 1. Download the public key and check its fingerprint
   sudo curl -fsSLo /etc/pki/rpm-gpg/RPM-GPG-KEY-openhlsw \
     https://dennispohlmann.github.io/openHLSW/openhlsw-archive-keyring.asc
+  gpg --show-keys --with-fingerprint /etc/pki/rpm-gpg/RPM-GPG-KEY-openhlsw
+  # 2. Import it into RPM (otherwise dnf asks on the first install and shows the
+  #    fingerprint: answer yes only if it is the one above)
+  sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-openhlsw
+  rpm -qa 'gpg-pubkey*' --qf '%{VERSION} %{SUMMARY}\n' | grep -i openhlsw   # check
+  # 3. Add the repository (gpgcheck=1 checks the packages, repo_gpgcheck=1 the signed
+  #    repodata, both with gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-openhlsw)
+  sudo curl -fsSLo /etc/yum.repos.d/openhlsw.repo \
+    https://raw.githubusercontent.com/DennisPohlmann/openHLSW/main/packaging/linux/repo/openhlsw.repo
+  # 4. Install
   sudo dnf install openhlsw                           # or openhlsw-headless
   ```
 
-  The repository keeps the packages of the last three releases. With it, openHLSW does not
-  check for updates itself.
+  Updates then come with `sudo apt update && sudo apt upgrade` or `sudo dnf upgrade`. The
+  repository (`https://dennispohlmann.github.io/openHLSW/`, `apt/` and `rpm/<architecture>/`)
+  keeps the packages of the last three releases; its APT `InRelease` / `Release.gpg`, the
+  `repomd.xml` of each RPM architecture and every `.rpm` are signed with this key. Installed
+  from it, openHLSW does not check for updates itself. To stop the updates, delete the
+  repository file.
 - **macOS**: drag openHLSW to Applications. The app is only ad-hoc signed: on the first
   start, right-click → Open (or `xattr -dr com.apple.quarantine /Applications/openHLSW.app`).
 - **FreeBSD**: unpack the `.tar.gz` and start `openhlsw`; without a display use
@@ -130,10 +165,12 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   Update Status (switch A hides it).
 - Chat with Admin Notification (switch D shows the date, S scrolls along, X clears it,
   the window button opens the big window), Ban List (with the Global ID Database),
-  Change Level (maps side by side in a grid; the search takes part of a name or a pattern
+  Change Level (every map of the server's `maps *` answer – on Source servers openHLSW
+  waits for the whole answer, also when it is slow – side by side in a grid; the search takes part of a name or a pattern
   with `*` and `?`, such as `de_*`; arrow keys and Enter work too; on servers with AMX Mod X
   or SourceMod, "Change with amx_map" / "Change with sm_map" changes the level through the
-  admin plugin, which announces and logs the change).
+  admin plugin, which announces and logs the change, otherwise with `changelevel`; a Yes /
+  No question shows the command first).
 - The console history keeps the last 200 commands across restarts; commands that may carry
   a secret (`rcon_password`, `sv_password`, `login`, `sv_setsteamaccount`,
   `rcon <password> ...`, anything containing "password", "passwd" or "token") stay in the
