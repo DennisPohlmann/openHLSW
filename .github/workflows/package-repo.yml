@@ -84,8 +84,11 @@ jobs:
       - name: Forget the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/gnupg" "$RUNNER_TEMP/passphrase"
+      # One artifact name per attempt: a re-run of a release run (macOS retry) builds the
+      # repository again, and deploy-pages fails when two artifacts have the same name.
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site
 
   deploy:
@@ -100,3 +103,5 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
