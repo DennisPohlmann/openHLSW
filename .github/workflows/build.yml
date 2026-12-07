@@ -176,6 +176,10 @@ jobs:
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
       options: --privileged
+      # The image's runtimes on an own volume: updating them in the overlay file system
+      # fails with "Invalid cross-device link" (flatpak-github-actions issue 267).
+      volumes:
+        - /var/lib/flatpak
     strategy:
       fail-fast: false
       matrix:
