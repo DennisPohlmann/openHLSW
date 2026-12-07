@@ -376,6 +376,12 @@ impl GoldSrcRcon {
         let mut splits: std::collections::HashMap<u32, Vec<(u8, u8, Vec<u8>)>> =
             std::collections::HashMap::new();
         let mut received = 0usize;
+        // The line being received, kept only while it is short enough to be the marker:
+        // each byte is looked at once, so a flood of output costs linear time, not quadratic.
+        let max_line = marker.len() + 64;
+        let mut line = Vec::new();
+        let is_marker =
+            |line: &[u8]| line.len() <= max_line && crate::a2s::decode_text(line).trim() == marker;
         let mut last = std::time::Instant::now();
         loop {
             // No marker (server gone, changing level): after `timeout` without a packet,
@@ -417,12 +423,25 @@ impl GoldSrcRcon {
             if let Some(p) = payload
                 && let Some(text) = p.strip_prefix(b"l")
             {
-                output.extend(text.iter().copied().filter(|&b| b != 0));
-                let text = crate::a2s::decode_text(&output);
-                if text.lines().any(|l| l.trim() == marker)
-                    || text.trim().starts_with("Bad rcon_password")
-                    || text.trim().starts_with("Bad challenge")
-                    || text.trim().starts_with("You have been banned")
+                let mut done = false;
+                for &b in text.iter().filter(|&&b| b != 0) {
+                    output.push(b);
+                    if b == b'\n' {
+                        done |= is_marker(&line);
+                        line.clear();
+                    } else if line.len() <= max_line {
+                        line.push(b);
+                    }
+                }
+                // The marker may end the answer without a newline.
+                done |= is_marker(&line);
+                // Error answers come first: their start is enough.
+                let head = crate::a2s::decode_text(&output[..output.len().min(256)]);
+                let head = head.trim_start();
+                if done
+                    || head.starts_with("Bad rcon_password")
+                    || head.starts_with("Bad challenge")
+                    || head.starts_with("You have been banned")
                 {
                     break;
                 }
@@ -623,6 +642,48 @@ mod tests {
             client.exec("maps *").unwrap(),
             "Dir:  maps/*.bsp\ncrossfire.bsp\ndod_anzio.bsp\ndod_avalanche.bsp\n"
         );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn goldsrc_marker_split_over_packets() {
+        // The end marker arrives in two packets, cut in the middle of the line.
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let addr = socket.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let mut buf = [0u8; 1400];
+            let reply = |from, text: &str| {
+                let mut p = vec![0xFF; 4];
+                p.extend(text.bytes());
+                p.push(0);
+                socket.send_to(&p, from).unwrap();
+            };
+            for _ in 0..5 {
+                let (n, from) = socket.recv_from(&mut buf).unwrap();
+                let text = String::from_utf8_lossy(&buf[4..n]).trim_end().to_string();
+                let last = text.rsplit(' ').next().unwrap().to_string();
+                if text.starts_with("challenge rcon") {
+                    reply(from, "challenge rcon 12345\n");
+                } else if text.ends_with(" status") {
+                    reply(from, "lhostname: test\n");
+                } else if last.starts_with(GOLDSRC_MARKER) {
+                    let (a, b) = last.split_at(GOLDSRC_MARKER.len() - 3);
+                    reply(from, &format!("lmap: crossfire\n{a}"));
+                    reply(from, &format!("l{b}\n"));
+                } else {
+                    reply(from, &format!("l{last}\n"));
+                }
+            }
+        });
+        // Long timeout: without finding the marker the test would wait 30 s.
+        let mut client =
+            GoldSrcRcon::connect(addr, &test_password(), Duration::from_secs(30)).expect("connect");
+        let start = std::time::Instant::now();
+        assert_eq!(
+            client.exec("status").unwrap(),
+            "hostname: test\nmap: crossfire\n"
+        );
+        assert!(start.elapsed() < Duration::from_secs(5));
         server.join().unwrap();
     }
 
