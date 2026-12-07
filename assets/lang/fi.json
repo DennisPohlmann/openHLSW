@@ -184,7 +184,6 @@
  "Do nothing": "Älä tee mitään",
  "Don't remind me about this version": "Älä muistuta tästä versiosta",
  "Double click on a server in the server list joins it": "Kaksoisnapsautus palvelinlistan palvelimeen yhdistää siihen",
- "Download latest release": "Lataa uusin versio",
  "Duration": "Kesto",
  "Edit comment...": "Muokkaa kommenttia...",
  "Edit filter...": "Muokkaa suodatinta...",
@@ -730,5 +729,11 @@
  "Detected automatically:": "Tunnistetaan automaattisesti:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "Pelipalvelimen palomuurin on sallittava {transport} näissä porteissa.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linuxissa ja FreeBSD:ssä otsikkopalkki piirtää Waylandissa tekstinsä FreeTypellä (FreeType License tai GPL-2.0-or-later, tässä käytetty GPL:n alaisena) ja järjestelmän Fontconfigilla."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linuxissa ja FreeBSD:ssä otsikkopalkki piirtää Waylandissa tekstinsä FreeTypellä (FreeType License tai GPL-2.0-or-later, tässä käytetty GPL:n alaisena) ja järjestelmän Fontconfigilla.",
+ "Download now": "Lataa nyt",
+ "Open the download page": "Avaa lataussivu",
+ "Downloading {file}...": "Ladataan {file}...",
+ "Downloaded and checked (SHA-256): {file}": "Ladattu ja tarkistettu (SHA-256): {file}",
+ "Show in folder": "Näytä kansiossa",
+ "Download failed: {e}": "Lataus epäonnistui: {e}"
 }

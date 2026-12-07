@@ -185,7 +185,6 @@
  "Do nothing": "不執行任何動作",
  "Don't remind me about this version": "不再提醒此版本",
  "Double click on a server in the server list joins it": "在伺服器清單中按兩下伺服器即可加入",
- "Download latest release": "下載最新版本",
  "Duration": "時長",
  "Edit comment...": "編輯備註...",
  "Edit filter...": "編輯篩選...",
@@ -735,5 +734,11 @@
  "Detected automatically:": "自動偵測：",
  "RCON:": "RCON：",
  "The game server must allow {transport} on these ports in its firewall.": "遊戲伺服器必須在其防火牆中允許這些連接埠的 {transport}。",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "在 Linux 和 FreeBSD 上，Wayland 下的標題列使用 FreeType（FreeType License 或 GPL-2.0-or-later，此處依 GPL 使用）和系統的 Fontconfig 繪製文字。"
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "在 Linux 和 FreeBSD 上，Wayland 下的標題列使用 FreeType（FreeType License 或 GPL-2.0-or-later，此處依 GPL 使用）和系統的 Fontconfig 繪製文字。",
+ "Download now": "立即下載",
+ "Open the download page": "開啟下載頁面",
+ "Downloading {file}...": "正在下載 {file}...",
+ "Downloaded and checked (SHA-256): {file}": "已下載並驗證 (SHA-256)：{file}",
+ "Show in folder": "在資料夾中顯示",
+ "Download failed: {e}": "下載失敗：{e}"
 }

@@ -181,7 +181,6 @@
  "Do nothing": "Não fazer nada",
  "Don't remind me about this version": "Não me lembrar desta versão",
  "Double click on a server in the server list joins it": "Duplo clique num servidor da lista para entrar nele",
- "Download latest release": "Transferir a versão mais recente",
  "Duration": "Duração",
  "Edit comment...": "Editar comentário...",
  "Edit filter...": "Editar filtro...",
@@ -718,5 +717,11 @@
  "Detected automatically:": "Detetado automaticamente:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "O servidor de jogo tem de permitir {transport} nestas portas na sua firewall.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "No Linux e no FreeBSD, a barra de título em Wayland desenha o seu texto com o FreeType (FreeType License ou GPL-2.0-or-later, aqui utilizado sob a GPL) e o Fontconfig do sistema."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "No Linux e no FreeBSD, a barra de título em Wayland desenha o seu texto com o FreeType (FreeType License ou GPL-2.0-or-later, aqui utilizado sob a GPL) e o Fontconfig do sistema.",
+ "Download now": "Transferir agora",
+ "Open the download page": "Abrir a página de transferência",
+ "Downloading {file}...": "A transferir {file}...",
+ "Downloaded and checked (SHA-256): {file}": "Transferido e verificado (SHA-256): {file}",
+ "Show in folder": "Mostrar na pasta",
+ "Download failed: {e}": "A transferência falhou: {e}"
 }

@@ -192,12 +192,19 @@ services are gone), Metamod plugin management.
 - **Location** of servers and players comes from ip-api.com (cached, local addresses are not
   looked up); it can be switched off in Settings → Misc.
 - **Update check**: at start openHLSW asks GitHub in the background for the latest release
-  (with the system's `curl`; nothing else is sent). If it is newer, a small window offers to
-  open the download page; "Don't remind me about this version" skips that release. Without
+  (with the system's `curl`; nothing else is sent). If it is newer, a small window offers
+  **Download now** and the download page; "Don't remind me about this version" skips that release. Without
   an answer (offline, no `curl`, GitHub not reachable) nothing is shown. Switch it off in
   Settings → Startup. **? → Check for updates...** checks at any time, also with the
   setting off, offers a skipped release again and always answers (latest version / could
   not check).
+  **Download now** (in the update window and in About) downloads the package that fits the
+  running copy with `curl` into the Downloads folder: the `.msi` of the same architecture
+  when openHLSW was installed with it, otherwise the `-portable.zip`; the `.dmg` on macOS;
+  on Linux the `.flatpak`, `.deb` or `.rpm` it was installed from, otherwise the
+  `.tar.gz`, also on FreeBSD. The file is checked against its `.sha256` from the release
+  (and deleted if it does not match); then **Open** starts it and **Show in folder** opens
+  the folder. Nothing is installed without your click.
 - **Server log / chat**: "Get Log" sends `logaddress_add` and `log on`. The UDP port must be
   reachable – for Internet forwarded in your router. By default openHLSW listens on a free
   port chosen at start; Settings → Connections → Fixed UDP port sets one (e.g. 27500). With
@@ -318,7 +325,7 @@ src/
   games.rs, game_icons.rs, flags.rs          game list, icons, country flags
   filter.rs, iddb.rs, discover.rs            filter, Global ID Database, Steam favorites / LAN
   firewall.rs                                local firewall check for the log port
-  update.rs                                  update check (latest GitHub release)
+  update.rs                                  update check (latest GitHub release), Download now
   geo.rs, trace.rs, stats.rs                 location, Trace Route, traffic counters
   i18n.rs, config.rs                         languages, settings file
   win_icon.rs                                program icon on the window (Windows)

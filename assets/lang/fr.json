@@ -177,7 +177,6 @@
  "Do nothing": "Ne rien faire",
  "Don't remind me about this version": "Ne plus me rappeler cette version",
  "Double click on a server in the server list joins it": "Un double-clic sur un serveur de la liste permet de le rejoindre",
- "Download latest release": "Télécharger la dernière version",
  "Duration": "Durée",
  "Edit comment...": "Modifier le commentaire...",
  "Edit filter...": "Modifier le filtre...",
@@ -706,5 +705,11 @@
  "Detected automatically:": "Détecté automatiquement :",
  "RCON:": "RCON :",
  "The game server must allow {transport} on these ports in its firewall.": "Le serveur de jeu doit autoriser {transport} sur ces ports dans son pare-feu.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Sous Linux et FreeBSD, la barre de titre sous Wayland dessine son texte avec FreeType (FreeType License ou GPL-2.0-or-later, utilisé ici sous la GPL) et le Fontconfig du système."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Sous Linux et FreeBSD, la barre de titre sous Wayland dessine son texte avec FreeType (FreeType License ou GPL-2.0-or-later, utilisé ici sous la GPL) et le Fontconfig du système.",
+ "Download now": "Télécharger maintenant",
+ "Open the download page": "Ouvrir la page de téléchargement",
+ "Downloading {file}...": "Téléchargement de {file}...",
+ "Downloaded and checked (SHA-256): {file}": "Téléchargé et vérifié (SHA-256) : {file}",
+ "Show in folder": "Afficher dans le dossier",
+ "Download failed: {e}": "Échec du téléchargement : {e}"
 }

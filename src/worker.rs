@@ -45,8 +45,10 @@ pub enum Event {
     },
     /// Result of a server location lookup.
     Geo(Result<Vec<(IpAddr, crate::geo::GeoInfo)>, String>),
-    /// Tag of the latest openHLSW release (update check), `None` when GitHub gave none.
-    LatestRelease(Option<String>),
+    /// The latest openHLSW release (update check), `None` when GitHub gave none.
+    LatestRelease(Option<crate::update::Latest>),
+    /// "Download now" finished: the checked package, or why it failed.
+    UpdateDownloaded(Result<std::path::PathBuf, String>),
     /// One line from a server log stream (`logaddress_add`, `logaddress_add_http`).
     Log {
         from: SocketAddr,
@@ -380,14 +382,31 @@ pub fn spawn_geo_lookup(notifier: &Notifier, ips: Vec<IpAddr>) {
 pub fn spawn_update_check(notifier: &Notifier, homepage: &'static str) {
     let n = notifier.clone();
     thread::spawn(move || {
-        let tag = crate::update::latest_release(homepage)
+        let latest = crate::update::latest_release(homepage)
             .map_err(|e| {
                 if cfg!(debug_assertions) {
                     eprintln!("update check: {e}");
                 }
             })
             .ok();
-        n.send(Event::LatestRelease(tag));
+        n.send(Event::LatestRelease(latest));
+    });
+}
+
+/// "Download now": the package `name` of the release `tag` into `dir`, checked against its
+/// `.sha256`.
+pub fn spawn_update_download(
+    notifier: &Notifier,
+    homepage: &'static str,
+    tag: String,
+    name: String,
+    dir: std::path::PathBuf,
+) {
+    let n = notifier.clone();
+    thread::spawn(move || {
+        n.send(Event::UpdateDownloaded(crate::update::download(
+            homepage, &tag, &name, &dir,
+        )));
     });
 }
 

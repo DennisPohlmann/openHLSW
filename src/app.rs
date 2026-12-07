@@ -1213,8 +1213,8 @@ fn about_view(
     close: &mut bool,
     open_license: &mut bool,
     update: UpdateStatus,
-    check_updates: &mut bool,
-    download: &mut bool,
+    download: DownloadView,
+    click: &mut Option<UpdateClick>,
     actions: &mut Vec<Action>,
 ) {
     let width = 400.0;
@@ -1312,7 +1312,7 @@ fn about_view(
                         ui.end_row();
                     });
                 ui.add_space(8.0);
-                update_status_view(ui, update, check_updates, download);
+                update_status_view(ui, update, download, click);
                 ui.add_space(8.0);
                 ui.label(tr!("Free game server browser and RCON admin tool."));
                 ui.label(tr!(
@@ -1357,10 +1357,46 @@ enum UpdateStatus<'a> {
     Done(&'a crate::update::Outcome),
 }
 
+/// "Download now" of a newer release: running, or its result.
+enum UpdateDownload {
+    Running(String),
+    Done(std::path::PathBuf),
+    Failed(String),
+}
+
+/// What the update box shows for "Download now": the package of the release that fits this
+/// installation (none: only the download page is offered) and the download's state.
+#[derive(Clone, Copy)]
+struct DownloadView<'a> {
+    package: Option<&'a str>,
+    state: Option<&'a UpdateDownload>,
+}
+
+/// A click in the update box of the About window.
+#[derive(Clone, Copy, PartialEq)]
+enum UpdateClick {
+    Check,
+    DownloadPage,
+    DownloadNow,
+    OpenFile,
+    ShowFolder,
+}
+
 /// The update box of the About window: a link to check, the running check, or its answer
-/// with "Download latest release" for a newer version. Tinted green, orange or red with a
-/// painted mark, so it needs no symbol font.
-fn update_status_view(ui: &mut Ui, update: UpdateStatus, check: &mut bool, download: &mut bool) {
+/// with "Download now" (the package that fits this installation, checked with its SHA-256)
+/// and the download page for a newer version. Tinted green, orange or red with a painted
+/// mark, so it needs no symbol font.
+fn update_status_view(
+    ui: &mut Ui,
+    update: UpdateStatus,
+    download: DownloadView,
+    click: &mut Option<UpdateClick>,
+) {
+    let mut clicked = |c: UpdateClick, yes: bool| {
+        if yes {
+            *click = Some(c);
+        }
+    };
     use crate::update::Outcome;
     let current = crate::update::CURRENT;
     let accent = match update {
@@ -1411,7 +1447,7 @@ fn update_status_view(ui: &mut Ui, update: UpdateStatus, check: &mut bool, downl
                 }
                 ui.vertical(|ui| match update {
                     UpdateStatus::NotChecked => {
-                        *check = ui.link(tr!("Check for updates")).clicked();
+                        clicked(UpdateClick::Check, ui.link(tr!("Check for updates")).clicked());
                     }
                     UpdateStatus::Checking => {
                         ui.label(tr!("Checking for updates..."));
@@ -1430,7 +1466,7 @@ fn update_status_view(ui: &mut Ui, update: UpdateStatus, check: &mut bool, downl
                             Label::new(tr!("Could not check for updates. Please try again later."))
                                 .wrap(),
                         );
-                        *check = ui.link(tr!("Check for updates")).clicked();
+                        clicked(UpdateClick::Check, ui.link(tr!("Check for updates")).clicked());
                     }
                     UpdateStatus::Done(Outcome::Offer(new)) => {
                         ui.add(
@@ -1445,12 +1481,65 @@ fn update_status_view(ui: &mut Ui, update: UpdateStatus, check: &mut bool, downl
                             .wrap(),
                         );
                         ui.add_space(4.0);
-                        *download = ui
-                            .add(
-                                Button::new(tr!("Download latest release"))
-                                    .min_size(egui::vec2(90.0, 22.0)),
-                            )
-                            .clicked();
+                        let running = matches!(download.state, Some(UpdateDownload::Running(_)));
+                        ui.horizontal(|ui| {
+                            if download.package.is_some() {
+                                let b = ui.add_enabled(
+                                    !running,
+                                    Button::new(tr!("Download now"))
+                                        .min_size(egui::vec2(90.0, 22.0)),
+                                );
+                                clicked(UpdateClick::DownloadNow, b.clicked());
+                            }
+                            clicked(
+                                UpdateClick::DownloadPage,
+                                ui.link(tr!("Open the download page")).clicked(),
+                            );
+                        });
+                        match download.state {
+                            None => {
+                                if let Some(name) = download.package {
+                                    ui.add(Label::new(RichText::new(name).weak().small()).wrap());
+                                }
+                            }
+                            Some(UpdateDownload::Running(name)) => {
+                                ui.horizontal(|ui| {
+                                    ui.add(egui::Spinner::new().size(12.0));
+                                    ui.add(
+                                        Label::new(tr!("Downloading {file}...", file = name))
+                                            .wrap(),
+                                    );
+                                });
+                            }
+                            Some(UpdateDownload::Done(path)) => {
+                                ui.add(
+                                    Label::new(tr!(
+                                        "Downloaded and checked (SHA-256): {file}",
+                                        file = path.display()
+                                    ))
+                                    .wrap(),
+                                );
+                                ui.horizontal(|ui| {
+                                    clicked(
+                                        UpdateClick::OpenFile,
+                                        ui.button(tr!("Open")).clicked(),
+                                    );
+                                    clicked(
+                                        UpdateClick::ShowFolder,
+                                        ui.button(tr!("Show in folder")).clicked(),
+                                    );
+                                });
+                            }
+                            Some(UpdateDownload::Failed(e)) => {
+                                ui.add(
+                                    Label::new(
+                                        RichText::new(tr!("Download failed: {e}", e = e))
+                                            .color(Color32::from_rgb(210, 70, 60)),
+                                    )
+                                    .wrap(),
+                                );
+                            }
+                        }
                     }
                 });
             });
@@ -1821,6 +1910,10 @@ pub struct OpenHlswApp {
     update_checking: Option<bool>,
     /// Answer of the check from the menu, shown in the About window.
     about_update: Option<crate::update::Outcome>,
+    /// Tag and package names of the latest release from the last update check.
+    latest_release: Option<crate::update::Latest>,
+    /// "Download now" in the About window.
+    update_download: Option<UpdateDownload>,
     editing_comment: Option<(ServerId, String)>,
     /// "Connecting..." window: server we wait on for a free slot, since when.
     waiting: Option<(ServerId, Instant)>,
@@ -2021,6 +2114,8 @@ impl OpenHlswApp {
             update_offer: None,
             update_checking: None,
             about_update: None,
+            latest_release: None,
+            update_download: None,
             editing_comment: None,
             waiting: None,
             show_filter: false,
@@ -3263,19 +3358,34 @@ impl OpenHlswApp {
                         self.status_message = tr!("Location lookup failed: {e}", e = e);
                     }
                 },
-                Event::LatestRelease(tag) => {
+                Event::LatestRelease(latest) => {
                     let manual = self.update_checking.take() == Some(true);
                     let outcome = crate::update::outcome(
-                        tag.as_deref(),
+                        latest.as_ref().map(|l| l.tag.as_str()),
                         crate::update::CURRENT,
                         &self.settings.skipped_update,
                         manual,
                     );
+                    self.latest_release = latest;
                     if manual {
                         self.about_update = outcome;
                     } else if let Some(outcome) = outcome {
                         self.update_offer = Some((outcome, false));
                     }
+                }
+                Event::UpdateDownloaded(result) => {
+                    // Also in the status bar, for when the About window was closed meanwhile.
+                    self.status_message = match &result {
+                        Ok(path) => tr!(
+                            "Downloaded and checked (SHA-256): {file}",
+                            file = path.display()
+                        ),
+                        Err(e) => tr!("Download failed: {e}", e = e),
+                    };
+                    self.update_download = Some(match result {
+                        Ok(path) => UpdateDownload::Done(path),
+                        Err(e) => UpdateDownload::Failed(e),
+                    });
                 }
             }
         }
@@ -8162,8 +8272,46 @@ impl OpenHlswApp {
         }
     }
 
+    /// The package of the latest release that fits this installation (see
+    /// [`crate::update::this_package`]), if the release has it.
+    fn update_package(&self) -> Option<String> {
+        let latest = self.latest_release.as_ref()?;
+        let (a, b, c) = crate::update::parse_version(&latest.tag)?;
+        crate::update::asset_for(
+            crate::update::this_package(),
+            &format!("{a}.{b}.{c}"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            &latest.assets,
+        )
+    }
+
+    /// "Download now": fetches the fitting package into the Downloads folder in the
+    /// background; the About window shows the progress and the result.
+    fn start_update_download(&mut self) {
+        if matches!(self.update_download, Some(UpdateDownload::Running(_))) {
+            return;
+        }
+        let (Some(latest), Some(name)) = (&self.latest_release, self.update_package()) else {
+            return;
+        };
+        let Some(dir) = crate::update::download_dir() else {
+            self.update_download = Some(UpdateDownload::Failed("no Downloads folder".into()));
+            return;
+        };
+        worker::spawn_update_download(
+            &self.notifier,
+            HOMEPAGE,
+            latest.tag.clone(),
+            name.clone(),
+            dir,
+        );
+        self.update_download = Some(UpdateDownload::Running(name));
+    }
+
     fn update_window(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         use crate::update::Outcome;
+        let has_package = self.update_package().is_some();
         let Some((outcome, skip)) = &mut self.update_offer else {
             return;
         };
@@ -8175,6 +8323,7 @@ impl OpenHlswApp {
         let version = version.clone();
         let mut open = true;
         let mut download = false;
+        let mut download_now = false;
         let mut later = false;
         NativeWindow::new("update", tr!("Update available"))
             .open(&mut open)
@@ -8194,9 +8343,14 @@ impl OpenHlswApp {
                 ui.checkbox(skip, tr!("Don't remind me about this version"));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
+                    if has_package {
+                        download_now = ui
+                            .add(Button::new(tr!("Download now")).min_size(egui::vec2(90.0, 22.0)))
+                            .clicked();
+                    }
                     download = ui
                         .add(
-                            Button::new(tr!("Download latest release"))
+                            Button::new(tr!("Open the download page"))
                                 .min_size(egui::vec2(90.0, 22.0)),
                         )
                         .clicked();
@@ -8205,7 +8359,7 @@ impl OpenHlswApp {
                         .clicked();
                 });
             });
-        if !(download || later || !open) {
+        if !(download || download_now || later || !open) {
             return;
         }
         if *skip {
@@ -8217,6 +8371,12 @@ impl OpenHlswApp {
         }
         if download && let Err(e) = open_url(&crate::update::releases_page(HOMEPAGE)) {
             self.status_message = tr!("Could not open the download page: {e}", e = e);
+        }
+        if download_now {
+            // About shows the progress and the buttons to open the package.
+            self.show_about = true;
+            self.about_update = Some(Outcome::Offer(version));
+            self.start_update_download();
         }
         self.update_offer = None;
     }
@@ -8266,7 +8426,12 @@ impl OpenHlswApp {
         let icon = self.about_icon.clone();
         let mut close = false;
         let mut open_license = false;
-        let (mut check_updates, mut download) = (false, false);
+        let mut update_click = None;
+        let update_package = self.update_package();
+        let download = DownloadView {
+            package: update_package.as_deref(),
+            state: self.update_download.as_ref(),
+        };
         let update = match (&self.about_update, self.update_checking) {
             (_, Some(true)) => UpdateStatus::Checking,
             (Some(outcome), _) => UpdateStatus::Done(outcome),
@@ -8285,8 +8450,8 @@ impl OpenHlswApp {
                     &mut close,
                     &mut open_license,
                     update,
-                    &mut check_updates,
-                    &mut download,
+                    download,
+                    &mut update_click,
                     actions,
                 );
             });
@@ -8295,12 +8460,36 @@ impl OpenHlswApp {
         }
         if !show_about {
             self.about_update = None;
+            if !matches!(self.update_download, Some(UpdateDownload::Running(_))) {
+                self.update_download = None;
+            }
         }
-        if check_updates {
-            self.check_updates();
-        }
-        if download && let Err(e) = open_url(&crate::update::releases_page(HOMEPAGE)) {
-            self.status_message = tr!("Could not open the download page: {e}", e = e);
+        match update_click {
+            Some(UpdateClick::Check) => self.check_updates(),
+            Some(UpdateClick::DownloadPage) => {
+                if let Err(e) = open_url(&crate::update::releases_page(HOMEPAGE)) {
+                    self.status_message = tr!("Could not open the download page: {e}", e = e);
+                }
+            }
+            Some(UpdateClick::DownloadNow) => self.start_update_download(),
+            Some(UpdateClick::OpenFile) => {
+                if let Some(UpdateDownload::Done(path)) = &self.update_download
+                    && let Err(e) = open_url(&path.to_string_lossy())
+                {
+                    self.status_message =
+                        tr!("Could not open {dir}: {e}", dir = path.display(), e = e);
+                }
+            }
+            Some(UpdateClick::ShowFolder) => {
+                if let Some(UpdateDownload::Done(path)) = &self.update_download
+                    && let Some(dir) = path.parent()
+                    && let Err(e) = open_url(&dir.to_string_lossy())
+                {
+                    self.status_message =
+                        tr!("Could not open {dir}: {e}", dir = dir.display(), e = e);
+                }
+            }
+            None => {}
         }
         if open_license {
             self.show_license = true;

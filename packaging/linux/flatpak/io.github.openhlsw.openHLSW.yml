@@ -15,6 +15,8 @@ finish-args:
   # Server list → Import Steam Favorites.
   - --filesystem=~/.steam:ro
   - --filesystem=~/.local/share/Steam:ro
+  # About → Download now saves the new .flatpak in the Downloads folder.
+  - --filesystem=xdg-download
 modules:
   - name: openhlsw
     buildsystem: simple

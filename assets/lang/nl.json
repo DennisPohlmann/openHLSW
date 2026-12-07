@@ -178,7 +178,6 @@
  "Do nothing": "Niets doen",
  "Don't remind me about this version": "Mij niet meer aan deze versie herinneren",
  "Double click on a server in the server list joins it": "Dubbelklik op een server in de serverlijst om ermee te verbinden",
- "Download latest release": "Nieuwste versie downloaden",
  "Duration": "Duur",
  "Edit comment...": "Opmerking bewerken...",
  "Edit filter...": "Filter bewerken...",
@@ -698,5 +697,11 @@
  "Detected automatically:": "Automatisch herkend:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "De gameserver moet {transport} op deze poorten in zijn firewall toestaan.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Onder Linux en FreeBSD tekent de titelbalk onder Wayland zijn tekst met FreeType (FreeType License of GPL-2.0-or-later, hier gebruikt onder de GPL) en de Fontconfig van het systeem."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Onder Linux en FreeBSD tekent de titelbalk onder Wayland zijn tekst met FreeType (FreeType License of GPL-2.0-or-later, hier gebruikt onder de GPL) en de Fontconfig van het systeem.",
+ "Download now": "Nu downloaden",
+ "Open the download page": "Downloadpagina openen",
+ "Downloading {file}...": "{file} downloaden...",
+ "Downloaded and checked (SHA-256): {file}": "Gedownload en gecontroleerd (SHA-256): {file}",
+ "Show in folder": "Tonen in map",
+ "Download failed: {e}": "Downloaden mislukt: {e}"
 }

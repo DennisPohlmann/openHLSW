@@ -184,7 +184,6 @@
  "Do nothing": "Ne tegyen semmit",
  "Don't remind me about this version": "Ne emlékeztessen erre a verzióra",
  "Double click on a server in the server list joins it": "Dupla kattintás egy szerverre a listában csatlakozik hozzá",
- "Download latest release": "Legújabb verzió letöltése",
  "Duration": "Időtartam",
  "Edit comment...": "Megjegyzés szerkesztése...",
  "Edit filter...": "Szűrő szerkesztése...",
@@ -725,5 +724,11 @@
  "Detected automatically:": "Automatikusan felismerve:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "A játékszerver tűzfalának engedélyeznie kell a(z) {transport} forgalmat ezeken a portokon.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linuxon és FreeBSD-n a címsor Wayland alatt a FreeType (FreeType License vagy GPL-2.0-or-later, itt a GPL alapján használva) és a rendszer Fontconfig könyvtára segítségével rajzolja a szövegét."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linuxon és FreeBSD-n a címsor Wayland alatt a FreeType (FreeType License vagy GPL-2.0-or-later, itt a GPL alapján használva) és a rendszer Fontconfig könyvtára segítségével rajzolja a szövegét.",
+ "Download now": "Letöltés most",
+ "Open the download page": "Letöltési oldal megnyitása",
+ "Downloading {file}...": "{file} letöltése...",
+ "Downloaded and checked (SHA-256): {file}": "Letöltve és ellenőrizve (SHA-256): {file}",
+ "Show in folder": "Megjelenítés mappában",
+ "Download failed: {e}": "A letöltés sikertelen: {e}"
 }

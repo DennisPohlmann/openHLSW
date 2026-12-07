@@ -185,7 +185,6 @@
  "Do nothing": "Hiçbir şey yapma",
  "Don't remind me about this version": "Bu sürümü bana bir daha hatırlatma",
  "Double click on a server in the server list joins it": "Sunucu listesinde bir sunucuya çift tıklamak ona bağlanır",
- "Download latest release": "En son sürümü indir",
  "Duration": "Süre",
  "Edit comment...": "Yorumu düzenle...",
  "Edit filter...": "Filtreyi düzenle...",
@@ -723,5 +722,11 @@
  "Detected automatically:": "Otomatik algılanır:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "Oyun sunucusu güvenlik duvarında bu portlarda {transport} trafiğine izin vermelidir.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linux ve FreeBSD'de Wayland altındaki başlık çubuğu metnini FreeType (FreeType License veya GPL-2.0-or-later, burada GPL kapsamında kullanılır) ve sistemin Fontconfig'i ile çizer."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "Linux ve FreeBSD'de Wayland altındaki başlık çubuğu metnini FreeType (FreeType License veya GPL-2.0-or-later, burada GPL kapsamında kullanılır) ve sistemin Fontconfig'i ile çizer.",
+ "Download now": "Şimdi indir",
+ "Open the download page": "İndirme sayfasını aç",
+ "Downloading {file}...": "{file} indiriliyor...",
+ "Downloaded and checked (SHA-256): {file}": "İndirildi ve doğrulandı (SHA-256): {file}",
+ "Show in folder": "Klasörde göster",
+ "Download failed: {e}": "İndirme başarısız: {e}"
 }

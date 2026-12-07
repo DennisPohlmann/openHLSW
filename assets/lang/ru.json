@@ -185,7 +185,6 @@
  "Do nothing": "Ничего не делать",
  "Don't remind me about this version": "Больше не напоминать об этой версии",
  "Double click on a server in the server list joins it": "Двойной щелчок по серверу в списке подключает к нему",
- "Download latest release": "Скачать последнюю версию",
  "Duration": "Длительность",
  "Edit comment...": "Изменить комментарий...",
  "Edit filter...": "Изменить фильтр...",
@@ -735,5 +734,11 @@
  "Detected automatically:": "Определяется автоматически:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "Брандмауэр игрового сервера должен разрешать {transport} на этих портах.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "В Linux и FreeBSD строка заголовка под Wayland рисует текст с помощью FreeType (FreeType License или GPL-2.0-or-later, здесь используется на условиях GPL) и системного Fontconfig."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "В Linux и FreeBSD строка заголовка под Wayland рисует текст с помощью FreeType (FreeType License или GPL-2.0-or-later, здесь используется на условиях GPL) и системного Fontconfig.",
+ "Download now": "Скачать сейчас",
+ "Open the download page": "Открыть страницу загрузки",
+ "Downloading {file}...": "Загрузка {file}...",
+ "Downloaded and checked (SHA-256): {file}": "Загружено и проверено (SHA-256): {file}",
+ "Show in folder": "Показать в папке",
+ "Download failed: {e}": "Не удалось загрузить: {e}"
 }

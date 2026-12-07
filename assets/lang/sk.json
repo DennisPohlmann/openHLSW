@@ -183,7 +183,6 @@
  "Do nothing": "Nerobiť nič",
  "Don't remind me about this version": "Na túto verziu mi už nepripomínať",
  "Double click on a server in the server list joins it": "Dvojklik na server v zozname serverov sa k nemu pripojí",
- "Download latest release": "Stiahnuť najnovšiu verziu",
  "Duration": "Trvanie",
  "Edit comment...": "Upraviť komentár...",
  "Edit filter...": "Upraviť filter...",
@@ -714,5 +713,11 @@
  "Detected automatically:": "Rozpoznáva sa automaticky:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "Herný server musí vo svojom firewalle povoliť {transport} na týchto portoch.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "V Linuxe a FreeBSD vykresľuje záhlavie okna pod Waylandom svoj text pomocou FreeType (FreeType License alebo GPL-2.0-or-later, tu použité pod GPL) a systémového Fontconfigu."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "V Linuxe a FreeBSD vykresľuje záhlavie okna pod Waylandom svoj text pomocou FreeType (FreeType License alebo GPL-2.0-or-later, tu použité pod GPL) a systémového Fontconfigu.",
+ "Download now": "Stiahnuť teraz",
+ "Open the download page": "Otvoriť stránku na stiahnutie",
+ "Downloading {file}...": "Sťahujem {file}...",
+ "Downloaded and checked (SHA-256): {file}": "Stiahnuté a overené (SHA-256): {file}",
+ "Show in folder": "Zobraziť v priečinku",
+ "Download failed: {e}": "Sťahovanie zlyhalo: {e}"
 }

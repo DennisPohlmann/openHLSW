@@ -180,7 +180,6 @@
  "Do nothing": "Ikke gjør noe",
  "Don't remind me about this version": "Ikke minn meg på denne versjonen",
  "Double click on a server in the server list joins it": "Dobbeltklikk på en server i serverlisten kobler til den",
- "Download latest release": "Last ned nyeste versjon",
  "Duration": "Varighet",
  "Edit comment...": "Rediger kommentar...",
  "Edit filter...": "Rediger filter...",
@@ -705,5 +704,11 @@
  "Detected automatically:": "Gjenkjent automatisk:",
  "RCON:": "RCON:",
  "The game server must allow {transport} on these ports in its firewall.": "Spillserveren må tillate {transport} på disse portene i brannmuren sin.",
- "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "På Linux og FreeBSD tegner tittellinjen under Wayland teksten sin med FreeType (FreeType License eller GPL-2.0-or-later, her brukt under GPL) og systemets Fontconfig."
+ "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType (FreeType License or GPL-2.0-or-later, used here under the GPL) and the system's Fontconfig.": "På Linux og FreeBSD tegner tittellinjen under Wayland teksten sin med FreeType (FreeType License eller GPL-2.0-or-later, her brukt under GPL) og systemets Fontconfig.",
+ "Download now": "Last ned nå",
+ "Open the download page": "Åpne nedlastingssiden",
+ "Downloading {file}...": "Laster ned {file}...",
+ "Downloaded and checked (SHA-256): {file}": "Lastet ned og kontrollert (SHA-256): {file}",
+ "Show in folder": "Vis i mappe",
+ "Download failed: {e}": "Nedlastingen mislyktes: {e}"
 }
