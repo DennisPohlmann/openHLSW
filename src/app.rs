@@ -1219,7 +1219,10 @@ fn about_view(
 ) {
     let width = 400.0;
     // Banner: dark red to orange with soft light curves, the icon and the name.
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 120.0), Sense::hover());
+    // As wide as the window (which is a few points wider than `width` from the frames
+    // below), so no strip of window background shows right of it.
+    let banner_width = ui.available_width().max(width);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(banner_width, 120.0), Sense::hover());
     let painter = ui.painter_at(rect);
     let mut mesh = egui::Mesh::default();
     mesh.add_colored_rect(rect, Color32::WHITE);
