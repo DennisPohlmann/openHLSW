@@ -241,6 +241,8 @@ pub enum Tag {
     BanIds,
     BanIps,
     Maps,
+    /// `status`, for the player list (not shown).
+    Status,
 }
 
 pub enum Request {

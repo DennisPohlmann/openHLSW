@@ -111,6 +111,9 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   right-click a value (name, address, map, …) to copy it, its line or all details.
 - Players with country flag and – via RCON `status` – ping, loss, Steam ID and IP;
   Battlefield 2 score, deaths, skill, team and bots straight from the query.
+- Counter-Strike 2 answers the player query without players: with RCON the player list
+  comes from `status` instead (no score; updated with Auto Update Status, every 30 s by
+  default).
 - Mark several players with Ctrl / Shift + click, Ctrl+A, or by dragging a rectangle over
   them with the mouse like in HLSW (Ctrl + drag adds to the marked players).
 - Right-click menus like HLSW: copy (names, Steam IDs, profile URLs, rows), Steam profile,
@@ -175,6 +178,8 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   in Rcon Config works like in the GUI (UDP log, HTTP log of Counter-Strike 2, UPnP port
   forwarding, the GUI's log port settings, asked again on map change): the log shows up in
   the Console, what players write in the Chat.
+- Counter-Strike 2: while an RCON session is open (Test or a command), the players of the
+  selected server come from `status` every 30 s, as its player query returns none.
 - Every panel stays current, whichever has the focus: like the GUI, each refresh asks
   every server for its info (ping, map, players count) and the selected one for its
   players; players and rules of all servers every 10 s. `openhlsw-tui -d 5` refreshes every

@@ -28,7 +28,10 @@ use egui_extras::{Column, TableBuilder, TableRow};
 
 use openhlsw::a2s::{Player, QueryMeta, Rule, ServerInfo};
 use openhlsw::address::ServerAddress;
-use openhlsw::rcon_text::{BanEntry, map_matches, parse_ban_list, parse_map_list, stock_maps};
+use openhlsw::rcon_text::{
+    BanEntry, StatusPlayer, map_matches, parse_ban_list, parse_map_list, parse_status_players,
+    players_from_status, stock_maps,
+};
 use openhlsw::serverlog::{ChatLine, LogListener, mask_rcon_password, parse_chat_line, parse_log_stamp};
 use openhlsw::steamid::SteamId;
 
@@ -192,6 +195,8 @@ struct Server {
     pending_change: Option<String>,
     /// Players from RCON `status` (Steam ID, IP, ping, loss).
     status_players: Vec<StatusPlayer>,
+    /// `players` was filled from `status` because A2S_PLAYER answered none (CS2).
+    players_from_status: bool,
     last_status: Option<Instant>,
     /// Last automatic Get Log request (Auto Update Status).
     log_requested: Option<Instant>,
@@ -202,24 +207,6 @@ struct Server {
     log_http: bool,
     /// Get Log succeeded at this time and no log line has arrived since.
     log_waiting: Option<Instant>,
-}
-
-/// One player line of RCON `status`.
-#[derive(Clone, Debug, PartialEq)]
-struct StatusPlayer {
-    userid: u32,
-    name: String,
-    steam_id: String,
-    connected: String,
-    ping: String,
-    loss: String,
-    state: String,
-    ip: Option<IpAddr>,
-    port: Option<u16>,
-    /// Server slot (CS:GO / HLDS `status`).
-    slot: Option<u32>,
-    /// Network rate (CS:GO / CS2 `status`).
-    rate: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -303,6 +290,7 @@ impl Server {
             maps_loading: false,
             pending_change: None,
             status_players: Vec::new(),
+            players_from_status: false,
             last_status: None,
             log_requested: None,
             chat: Vec::new(),
@@ -3175,7 +3163,13 @@ impl OpenHlswApp {
                         Ok((players, meta)) => {
                             s.charge(&meta);
                             host.answered(meta.packets);
-                            s.players = players;
+                            s.players_from_status =
+                                players.is_empty() && !s.status_players.is_empty();
+                            s.players = if s.players_from_status {
+                                players_from_status(&s.status_players)
+                            } else {
+                                players
+                            };
                         }
                         Err(e) => {
                             s.query_failed(e.unreachable);
@@ -3269,6 +3263,10 @@ impl OpenHlswApp {
                             RconTag::PlayerStatus => {
                                 s.console_add(LineKind::Response, &text, true);
                                 s.status_players = parse_status_players(&text);
+                                if s.players_from_status || s.players.is_empty() {
+                                    s.players = players_from_status(&s.status_players);
+                                    s.players_from_status = !s.players.is_empty();
+                                }
                                 if self.settings.iddb_auto_add {
                                     for pl in &s.status_players {
                                         if self.iddb.observe(&pl.steam_id, &pl.name, true) {
@@ -11395,125 +11393,6 @@ fn player_context_menu(
             }
         });
     }
-}
-
-/// Players from RCON `status`. Handles the Source formats
-/// `#  2 "Name" STEAM_1:0:1 01:00 30 0 active 1.2.3.4:27005`,
-/// `# 2 1 "Name" [U:1:2] 01:00 30 0 active 196608 1.2.3.4:27005` (CS:GO) and
-/// CS2's `  2   01:00  30  0  active 786432 1.2.3.4:27005 'Name'`.
-fn parse_status_players(text: &str) -> Vec<StatusPlayer> {
-    let parse_ip = |t: &str| -> Option<IpAddr> {
-        t.parse::<SocketAddr>()
-            .ok()
-            .map(|a| a.ip())
-            .or_else(|| t.parse().ok())
-    };
-    let parse_port = |t: &str| t.parse::<SocketAddr>().ok().map(|a| a.port());
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix('#') {
-            // Source / CS:GO
-            let (Some(first), Some(last)) = (rest.find('"'), rest.rfind('"')) else {
-                continue;
-            };
-            if last <= first {
-                continue;
-            }
-            let Some(userid) = rest[..first]
-                .split_whitespace()
-                .next()
-                .and_then(|t| t.parse().ok())
-            else {
-                continue;
-            };
-            let name = rest[first + 1..last].to_string();
-            let t: Vec<&str> = rest[last + 1..].split_whitespace().collect();
-            // GoldSrc: # slot "name" userid uniqueid frag time ping loss adr
-            if let Some(uid) = t.first().and_then(|x| x.parse::<u32>().ok())
-                && t.len() >= 2
-            {
-                let get = |i: usize| t.get(i).copied().unwrap_or_default().to_string();
-                out.push(StatusPlayer {
-                    userid: uid,
-                    name,
-                    steam_id: get(1),
-                    connected: get(3),
-                    ping: get(4),
-                    loss: get(5),
-                    state: String::new(),
-                    ip: t.get(6).and_then(|a| parse_ip(a)),
-                    port: t.get(6).and_then(|a| parse_port(a)),
-                    slot: rest[..first]
-                        .split_whitespace()
-                        .next()
-                        .and_then(|x| x.parse().ok()),
-                    rate: String::new(),
-                });
-                continue;
-            }
-            let steam_id = t.first().copied().unwrap_or_default().to_string();
-            let mut p = StatusPlayer {
-                userid,
-                name,
-                steam_id,
-                connected: String::new(),
-                ping: String::new(),
-                loss: String::new(),
-                state: String::new(),
-                ip: None,
-                port: None,
-                slot: rest[..first]
-                    .split_whitespace()
-                    .nth(1)
-                    .and_then(|t| t.parse().ok()),
-                rate: String::new(),
-            };
-            if t.len() >= 5 {
-                p.connected = t[1].to_string();
-                p.ping = t[2].to_string();
-                p.loss = t[3].to_string();
-                p.state = t[4].to_string();
-                p.ip = t.last().and_then(|a| parse_ip(a));
-                p.port = t.last().and_then(|a| parse_port(a));
-                if t.len() >= 7 {
-                    p.rate = t[5].to_string(); // CS:GO: ... state rate adr
-                }
-            } else if t.len() >= 2 {
-                p.state = t[t.len() - 1].to_string(); // bots: "BOT active"
-            }
-            out.push(p);
-        } else if trimmed.ends_with('\'') && trimmed.contains(" '") {
-            // CS2: id time ping loss state rate adr 'name'
-            let start = trimmed.find(" '").unwrap_or(0);
-            // A line like "x '" has no room for a name: skip it, never panic.
-            let Some(name) = trimmed.get(start + 2..trimmed.len() - 1) else {
-                continue;
-            };
-            let name = name.to_string();
-            let t: Vec<&str> = trimmed[..start].split_whitespace().collect();
-            let Some(userid) = t.first().and_then(|x| x.parse::<u32>().ok()) else {
-                continue;
-            };
-            if userid == 65535 || t.len() < 5 {
-                continue; // "[NoChan]" placeholder line
-            }
-            out.push(StatusPlayer {
-                userid,
-                name,
-                steam_id: String::new(),
-                connected: t[1].to_string(),
-                ping: t[2].to_string(),
-                loss: t[3].to_string(),
-                state: t[4].to_string(),
-                ip: t.last().and_then(|a| parse_ip(a)),
-                port: t.last().and_then(|a| parse_port(a)),
-                slot: Some(userid),
-                rate: t.get(5).map(|r| r.to_string()).unwrap_or_default(),
-            });
-        }
-    }
-    out
 }
 
 /// Selection key of a server info row in the rules list, so it never matches a cvar of

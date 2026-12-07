@@ -34,6 +34,8 @@ const DETAILS_REFRESH: Duration = Duration::from_secs(10);
 /// firewalls drop senders that ask their many servers on one address too often.
 const HOST_QUERY_RATE: f64 = 10.0;
 /// Time for the first log line after Get Log (`log on` and every RCON command are logged).
+/// How often [`App::poll_status`] asks for `status` (the GUI's default).
+const STATUS_REFRESH: Duration = Duration::from_secs(30);
 const LOG_WAIT: Duration = Duration::from_secs(15);
 
 // --------------------------------------------------------------------------
@@ -58,6 +60,11 @@ pub struct Server {
     pub ping_ms: Option<u32>,
     pub pings: VecDeque<u32>,
     pub players: Vec<Player>,
+    /// Players from RCON `status`, see [`App::poll_status`].
+    status_players: Vec<Player>,
+    /// `players` was filled from `status` because A2S_PLAYER answered none (CS2).
+    players_from_status: bool,
+    status_at: Option<Instant>,
     pub rules: Vec<Rule>,
     pub last_seen: Option<Instant>,
     busy: bool,
@@ -695,6 +702,9 @@ impl App {
             ping_ms: None,
             pings: VecDeque::new(),
             players: Vec::new(),
+            status_players: Vec::new(),
+            players_from_status: false,
+            status_at: None,
             rules: Vec::new(),
             last_seen: None,
             busy: false,
@@ -852,6 +862,7 @@ impl App {
             self.handle_event(event);
         }
         self.check_log_arrival();
+        self.poll_status();
         for job in self.due_queries(force) {
             net::spawn_query(&self.tx, job);
         }
@@ -918,6 +929,26 @@ impl App {
         jobs
     }
 
+    /// Counter-Strike 2 answers A2S_PLAYER without players. While an RCON session is open,
+    /// the selected server's players come from `status` instead, every [`STATUS_REFRESH`].
+    fn poll_status(&mut self) {
+        let Some(s) = self.current_mut() else { return };
+        let needed = s.players_from_status
+            || (s.players.is_empty() && s.info.as_ref().is_some_and(|i| i.players > 0));
+        if !needed
+            || s.rcon.state != RconState::Connected
+            || s.status_at.is_some_and(|t| t.elapsed() < STATUS_REFRESH)
+        {
+            return;
+        }
+        let Some(tx) = s.rcon.session.clone() else {
+            return;
+        };
+        s.status_at = Some(Instant::now());
+        s.rcon.pending += 1;
+        let _ = tx.send(Request::Exec(Tag::Status, "status".into()));
+    }
+
     /// Seconds until the next automatic refresh.
     pub fn next_refresh_in(&self) -> u64 {
         self.last_refresh
@@ -958,13 +989,17 @@ impl App {
                         info.version = clean(&info.version);
                         s.info = Some(info);
                         if let Some(p) = snap.players {
-                            s.players = p
-                                .into_iter()
-                                .map(|mut p| {
-                                    p.name = clean(&p.name);
-                                    p
-                                })
-                                .collect();
+                            s.players_from_status = p.is_empty() && !s.status_players.is_empty();
+                            s.players = if s.players_from_status {
+                                s.status_players.clone()
+                            } else {
+                                p.into_iter()
+                                    .map(|mut p| {
+                                        p.name = clean(&p.name);
+                                        p
+                                    })
+                                    .collect()
+                            };
                         }
                         if let Some(r) = snap.rules {
                             s.rules = r
@@ -1056,6 +1091,20 @@ impl App {
                 r.pending = r.pending.saturating_sub(1);
                 match (tag, result) {
                     (Tag::Silent, _) => {}
+                    (Tag::Status, Ok(text)) => {
+                        s.status_players =
+                            rcon_text::players_from_status(&rcon_text::parse_status_players(&text))
+                                .into_iter()
+                                .map(|mut p| {
+                                    p.name = clean(&p.name);
+                                    p
+                                })
+                                .collect();
+                        if s.players_from_status || s.players.is_empty() {
+                            s.players = s.status_players.clone();
+                            s.players_from_status = !s.players.is_empty();
+                        }
+                    }
                     (_, Err(e)) => {
                         push_lines(&mut r.console, &mut r.console_scroll, &e, LineKind::Error)
                     }
