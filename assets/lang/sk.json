@@ -719,5 +719,6 @@
  "Downloading {file}...": "Sťahujem {file}...",
  "Downloaded and checked (SHA-256): {file}": "Stiahnuté a overené (SHA-256): {file}",
  "Show in folder": "Zobraziť v priečinku",
- "Download failed: {e}": "Sťahovanie zlyhalo: {e}"
+ "Download failed: {e}": "Sťahovanie zlyhalo: {e}",
+ "Updates come with the package manager (apt / dnf).": "Aktualizácie zabezpečuje správca balíkov (apt / dnf)."
 }

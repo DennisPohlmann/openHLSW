@@ -740,5 +740,6 @@
  "Downloading {file}...": "Загрузка {file}...",
  "Downloaded and checked (SHA-256): {file}": "Загружено и проверено (SHA-256): {file}",
  "Show in folder": "Показать в папке",
- "Download failed: {e}": "Не удалось загрузить: {e}"
+ "Download failed: {e}": "Не удалось загрузить: {e}",
+ "Updates come with the package manager (apt / dnf).": "Обновления приходят через менеджер пакетов (apt / dnf)."
 }

@@ -730,5 +730,6 @@
  "Downloading {file}...": "{file} letöltése...",
  "Downloaded and checked (SHA-256): {file}": "Letöltve és ellenőrizve (SHA-256): {file}",
  "Show in folder": "Megjelenítés mappában",
- "Download failed: {e}": "A letöltés sikertelen: {e}"
+ "Download failed: {e}": "A letöltés sikertelen: {e}",
+ "Updates come with the package manager (apt / dnf).": "A frissítéseket a csomagkezelő telepíti (apt / dnf)."
 }

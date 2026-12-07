@@ -12,12 +12,28 @@
 //! ([`this_package`], [`asset_for`]) with `curl` too and checks it against the `.sha256`
 //! file the release has for every package.
 
+use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
 
 use serde::Deserialize;
 
 /// The program's own version (also shown in the title bar).
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+
+/// Installed from the .deb / .rpm with the openHLSW package repository
+/// (`packaging/linux/repo`): apt / dnf bring the updates, so openHLSW does not check for
+/// them. Removing the repository file brings the check back.
+pub fn package_managed() -> bool {
+    static MANAGED: OnceLock<bool> = OnceLock::new();
+    *MANAGED.get_or_init(|| {
+        cfg!(target_os = "linux")
+            && std::env::current_exe().is_ok_and(|e| e == Path::new("/usr/bin/openhlsw"))
+            && ["/etc/apt/sources.list.d/openhlsw.list", "/etc/yum.repos.d/openhlsw.repo"]
+                .iter()
+                .any(|p| Path::new(p).exists())
+    })
+}
 
 /// Whole request, connecting included.
 const TIMEOUT_SECS: &str = "5";

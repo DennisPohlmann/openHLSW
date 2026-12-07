@@ -22,7 +22,7 @@ version (`tools/set-version.sh`), write `CHANGELOG.md`, commit
 `chore(release): vX.Y.Z [skip ci]`, tag `vX.Y.Z` and publish the GitHub
 release, to which the packages built from that tag are added. There is no
 tag-triggered workflow. A macOS job without a runner is re-run automatically
-(`retry-macos.yml`); re-running a release run uploads only missing packages. Dependabot (`.github/dependabot.yml`) suggests
+(`retry-macos.yml`); re-running a release run uploads only missing packages. After the upload `package-repo.yml` publishes the signed APT/DNF repositories on GitHub Pages (`tools/build-package-repo.sh`, `packaging/linux/repo/`). Dependabot (`.github/dependabot.yml`) suggests
 crate and GitHub Actions updates; egui updates stay manual.
 
 Before every release (standing rule from Dennis): first check and update the

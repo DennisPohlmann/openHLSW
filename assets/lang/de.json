@@ -706,5 +706,6 @@
  "Downloading {file}...": "Lade {file} herunter...",
  "Downloaded and checked (SHA-256): {file}": "Heruntergeladen und geprüft (SHA-256): {file}",
  "Show in folder": "Im Ordner zeigen",
- "Download failed: {e}": "Download fehlgeschlagen: {e}"
+ "Download failed: {e}": "Download fehlgeschlagen: {e}",
+ "Updates come with the package manager (apt / dnf).": "Updates kommen über die Paketverwaltung (apt / dnf)."
 }

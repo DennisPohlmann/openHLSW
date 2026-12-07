@@ -715,5 +715,6 @@
  "Downloading {file}...": "Laddar ner {file}...",
  "Downloaded and checked (SHA-256): {file}": "Nedladdad och kontrollerad (SHA-256): {file}",
  "Show in folder": "Visa i mapp",
- "Download failed: {e}": "Nedladdningen misslyckades: {e}"
+ "Download failed: {e}": "Nedladdningen misslyckades: {e}",
+ "Updates come with the package manager (apt / dnf).": "Uppdateringar kommer via pakethanteraren (apt / dnf)."
 }

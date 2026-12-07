@@ -710,5 +710,6 @@
  "Downloading {file}...": "Laster ned {file}...",
  "Downloaded and checked (SHA-256): {file}": "Lastet ned og kontrollert (SHA-256): {file}",
  "Show in folder": "Vis i mappe",
- "Download failed: {e}": "Nedlastingen mislyktes: {e}"
+ "Download failed: {e}": "Nedlastingen mislyktes: {e}",
+ "Updates come with the package manager (apt / dnf).": "Oppdateringer kommer via pakkebehandleren (apt / dnf)."
 }

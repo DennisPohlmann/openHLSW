@@ -728,5 +728,6 @@
  "Downloading {file}...": "{file} indiriliyor...",
  "Downloaded and checked (SHA-256): {file}": "İndirildi ve doğrulandı (SHA-256): {file}",
  "Show in folder": "Klasörde göster",
- "Download failed: {e}": "İndirme başarısız: {e}"
+ "Download failed: {e}": "İndirme başarısız: {e}",
+ "Updates come with the package manager (apt / dnf).": "Güncellemeler paket yöneticisi üzerinden gelir (apt / dnf)."
 }

@@ -724,5 +724,6 @@
  "Downloading {file}...": "Pobieranie {file}...",
  "Downloaded and checked (SHA-256): {file}": "Pobrano i sprawdzono (SHA-256): {file}",
  "Show in folder": "Pokaż w folderze",
- "Download failed: {e}": "Pobieranie nie powiodło się: {e}"
+ "Download failed: {e}": "Pobieranie nie powiodło się: {e}",
+ "Updates come with the package manager (apt / dnf).": "Aktualizacje dostarcza menedżer pakietów (apt / dnf)."
 }

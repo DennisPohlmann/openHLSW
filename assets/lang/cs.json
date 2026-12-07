@@ -721,5 +721,6 @@
  "Downloading {file}...": "Stahuji {file}...",
  "Downloaded and checked (SHA-256): {file}": "Staženo a ověřeno (SHA-256): {file}",
  "Show in folder": "Zobrazit ve složce",
- "Download failed: {e}": "Stažení selhalo: {e}"
+ "Download failed: {e}": "Stažení selhalo: {e}",
+ "Updates come with the package manager (apt / dnf).": "Aktualizace zajišťuje správce balíčků (apt / dnf)."
 }

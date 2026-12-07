@@ -723,5 +723,6 @@
  "Downloading {file}...": "A transferir {file}...",
  "Downloaded and checked (SHA-256): {file}": "Transferido e verificado (SHA-256): {file}",
  "Show in folder": "Mostrar na pasta",
- "Download failed: {e}": "A transferência falhou: {e}"
+ "Download failed: {e}": "A transferência falhou: {e}",
+ "Updates come with the package manager (apt / dnf).": "As atualizações chegam pelo gestor de pacotes (apt / dnf)."
 }

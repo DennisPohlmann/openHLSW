@@ -711,5 +711,6 @@
  "Downloading {file}...": "Téléchargement de {file}...",
  "Downloaded and checked (SHA-256): {file}": "Téléchargé et vérifié (SHA-256) : {file}",
  "Show in folder": "Afficher dans le dossier",
- "Download failed: {e}": "Échec du téléchargement : {e}"
+ "Download failed: {e}": "Échec du téléchargement : {e}",
+ "Updates come with the package manager (apt / dnf).": "Les mises à jour arrivent par le gestionnaire de paquets (apt / dnf)."
 }

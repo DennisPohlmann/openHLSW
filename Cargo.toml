@@ -70,6 +70,8 @@ assets = [
     ["CHANGELOG.md", "usr/share/doc/openhlsw/", "644"],
     ["LICENSE", "usr/share/doc/openhlsw/", "644"],
     ["assets/games/NOTICE.txt", "usr/share/doc/openhlsw/GAME-ICONS-NOTICE.txt", "644"],
+    ["packaging/linux/repo/openhlsw.list", "etc/apt/sources.list.d/", "644"],
+    ["packaging/linux/repo/openhlsw-archive-keyring.asc", "usr/share/keyrings/", "644"],
 ]
 
 # Only one of openhlsw and openhlsw-headless can be installed: both ship the console tools.
@@ -94,6 +96,8 @@ assets = [
     ["README.md", "usr/share/doc/openhlsw-headless/", "644"],
     ["CHANGELOG.md", "usr/share/doc/openhlsw-headless/", "644"],
     ["LICENSE", "usr/share/doc/openhlsw-headless/", "644"],
+    ["packaging/linux/repo/openhlsw.list", "etc/apt/sources.list.d/", "644"],
+    ["packaging/linux/repo/openhlsw-archive-keyring.asc", "usr/share/keyrings/", "644"],
 ]
 
 [package.metadata.generate-rpm]
@@ -108,6 +112,8 @@ assets = [
     { source = "CHANGELOG.md", dest = "/usr/share/doc/openhlsw/CHANGELOG.md", mode = "644", doc = true },
     { source = "LICENSE", dest = "/usr/share/licenses/openhlsw/LICENSE", mode = "644", doc = true },
     { source = "assets/games/NOTICE.txt", dest = "/usr/share/doc/openhlsw/GAME-ICONS-NOTICE.txt", mode = "644", doc = true },
+    { source = "packaging/linux/repo/openhlsw.repo", dest = "/etc/yum.repos.d/openhlsw.repo", mode = "644", config = "noreplace" },
+    { source = "packaging/linux/repo/openhlsw-archive-keyring.asc", dest = "/etc/pki/rpm-gpg/RPM-GPG-KEY-openhlsw", mode = "644" },
 ]
 
 conflicts = { openhlsw-headless = "*" }
@@ -123,6 +129,8 @@ assets = [
     { source = "README.md", dest = "/usr/share/doc/openhlsw-headless/README.md", mode = "644", doc = true },
     { source = "CHANGELOG.md", dest = "/usr/share/doc/openhlsw-headless/CHANGELOG.md", mode = "644", doc = true },
     { source = "LICENSE", dest = "/usr/share/licenses/openhlsw-headless/LICENSE", mode = "644", doc = true },
+    { source = "packaging/linux/repo/openhlsw.repo", dest = "/etc/yum.repos.d/openhlsw.repo", mode = "644", config = "noreplace" },
+    { source = "packaging/linux/repo/openhlsw-archive-keyring.asc", dest = "/etc/pki/rpm-gpg/RPM-GPG-KEY-openhlsw", mode = "644" },
 ]
 
 # Patched copies of egui's painting crates for sharper text (RGB sub-pixel text rendering,

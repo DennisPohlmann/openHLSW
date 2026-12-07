@@ -42,6 +42,29 @@ Ready-made packages are on the [releases page](https://github.com/DennisPohlmann
   the console tool `openhlsw-tui` and `openhlsw-cli`, no GUI and no X11 / Wayland / OpenGL
   libraries needed. Install either `openhlsw` or `openhlsw-headless`; the full package
   already contains both tools. Flatpak: `flatpak install --user openhlsw-…flatpak`.
+- **Linux package repository** (APT and DNF, signed, x86_64 / aarch64 / riscv64): the
+  `.deb` / `.rpm` packages add it themselves, so after the first install `sudo apt update &&
+  sudo apt upgrade` or `sudo dnf upgrade` keep openHLSW current. To set it up before
+  installing:
+
+  ```sh
+  # Debian, Ubuntu
+  sudo curl -fsSLo /usr/share/keyrings/openhlsw-archive-keyring.asc \
+    https://dennispohlmann.github.io/openHLSW/openhlsw-archive-keyring.asc
+  echo "deb [signed-by=/usr/share/keyrings/openhlsw-archive-keyring.asc] https://dennispohlmann.github.io/openHLSW/apt stable main" \
+    | sudo tee /etc/apt/sources.list.d/openhlsw.list
+  sudo apt update && sudo apt install openhlsw        # or openhlsw-headless
+
+  # Fedora, RHEL and other distributions with DNF
+  sudo curl -fsSLo /etc/yum.repos.d/openhlsw.repo \
+    https://raw.githubusercontent.com/DennisPohlmann/openHLSW/main/packaging/linux/repo/openhlsw.repo
+  sudo curl -fsSLo /etc/pki/rpm-gpg/RPM-GPG-KEY-openhlsw \
+    https://dennispohlmann.github.io/openHLSW/openhlsw-archive-keyring.asc
+  sudo dnf install openhlsw                           # or openhlsw-headless
+  ```
+
+  The repository keeps the packages of the last three releases. With it, openHLSW does not
+  check for updates itself.
 - **macOS**: drag openHLSW to Applications. The app is only ad-hoc signed: on the first
   start, right-click → Open (or `xattr -dr com.apple.quarantine /Applications/openHLSW.app`).
 - **FreeBSD**: unpack the `.tar.gz` and start `openhlsw`; without a display use
@@ -197,7 +220,9 @@ services are gone), Metamod plugin management.
   an answer (offline, no `curl`, GitHub not reachable) nothing is shown. Switch it off in
   Settings → Startup. **? → Check for updates...** checks at any time, also with the
   setting off, offers a skipped release again and always answers (latest version / could
-  not check).
+  not check). Installed from the `.deb` / `.rpm` with the package repository
+  (`/etc/apt/sources.list.d/openhlsw.list` or `/etc/yum.repos.d/openhlsw.repo` present),
+  openHLSW does not check: apt / dnf bring the updates.
   **Download now** (in the update window and in About) downloads the package that fits the
   running copy with `curl` into the Downloads folder: the `.msi` of the same architecture
   when openHLSW was installed with it, otherwise the `-portable.zip`; the `.dmg` on macOS;
@@ -279,6 +304,12 @@ kept 7 days). Releases are made on demand only: run the workflow manually on `ma
 release with all packages and their `.sha256` files. Never tag by hand. Packaging files are in `packaging/`
 (Linux desktop entry and Flatpak, WiX installer, macOS `Info.plist`, the riscv64 build image
 for cross in `packaging/linux/cross/`, see `Cross.toml`).
+After a release, `package-repo.yml` publishes the signed APT and DNF repositories on GitHub
+Pages from the `.deb` / `.rpm` of the last three releases (`tools/build-package-repo.sh`;
+the files the packages install are in `packaging/linux/repo/`). It needs the environment
+`package-signing` (only `main`) with the secrets `PACKAGE_SIGNING_KEY` (armored private key of `packaging/linux/repo/openhlsw-archive-keyring.asc`)
+and `PACKAGE_SIGNING_PASSPHRASE`, and Pages with the source "GitHub Actions"; run it by hand
+to publish again.
 A macOS job that gets no runner is re-run automatically (`retry-macos.yml`, from the second
 attempt on the Intel runners). The packages are added to the release once every package
 job has succeeded; re-running a release run adds only what the release still lacks.
@@ -335,7 +366,8 @@ src/
 vendor/      egui's painting crates with sub-pixel text, see vendor/README.md
 assets/      icons, flags, translations (assets/lang/*.json)
 packaging/   packages and installer
-tools/       test server, version script for releases, checks before a push, gen-games-doc.py
+tools/       test server, version script for releases, checks before a push, package repository,
+             gen-games-doc.py
              (writes the game table of docs/games.md from games.rs)
 docs/        screenshots, docs/games.md (ports, RCON and server log per game)
 ```

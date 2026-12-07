@@ -1352,6 +1352,8 @@ fn about_view(
 /// What the About window says about updates ("? → Check for updates..." opens it).
 #[derive(Clone, Copy)]
 enum UpdateStatus<'a> {
+    /// Updates come with apt / dnf ([`crate::update::package_managed`]).
+    PackageManager,
     NotChecked,
     Checking,
     Done(&'a crate::update::Outcome),
@@ -1422,7 +1424,7 @@ fn update_status_view(
                     UpdateStatus::Checking => {
                         ui.put(rect, egui::Spinner::new().size(16.0));
                     }
-                    UpdateStatus::NotChecked => {
+                    UpdateStatus::NotChecked | UpdateStatus::PackageManager => {
                         p.circle_stroke(c, 7.0, Stroke::new(1.5, accent));
                         p.line_segment([c + egui::vec2(0.0, -4.0), c + egui::vec2(0.0, 3.0)], Stroke::new(1.5, accent));
                         p.line_segment([c + egui::vec2(-3.0, 0.0), c + egui::vec2(0.0, 3.0)], Stroke::new(1.5, accent));
@@ -1446,6 +1448,12 @@ fn update_status_view(
                     }
                 }
                 ui.vertical(|ui| match update {
+                    UpdateStatus::PackageManager => {
+                        ui.add(
+                            Label::new(tr!("Updates come with the package manager (apt / dnf)."))
+                                .wrap(),
+                        );
+                    }
                     UpdateStatus::NotChecked => {
                         clicked(UpdateClick::Check, ui.link(tr!("Check for updates")).clicked());
                     }
@@ -2140,7 +2148,7 @@ impl OpenHlswApp {
             .and_then(|a| app.servers.iter().find(|s| s.address == a))
             .map(|s| s.id);
         app.play(SoundEvent::StartUp);
-        if app.settings.check_updates {
+        if app.settings.check_updates && !crate::update::package_managed() {
             app.update_checking = Some(false);
             worker::spawn_update_check(&app.notifier, HOMEPAGE);
         }
@@ -5252,12 +5260,13 @@ impl OpenHlswApp {
                     ui.close();
                 }
                 ui.separator();
-                if ui
-                    .add_enabled(
-                        self.update_checking != Some(true),
-                        Button::new(tr!("Check for updates...")),
-                    )
-                    .clicked()
+                if !crate::update::package_managed()
+                    && ui
+                        .add_enabled(
+                            self.update_checking != Some(true),
+                            Button::new(tr!("Check for updates...")),
+                        )
+                        .clicked()
                 {
                     self.show_about = true;
                     self.check_updates();
@@ -8433,6 +8442,7 @@ impl OpenHlswApp {
             state: self.update_download.as_ref(),
         };
         let update = match (&self.about_update, self.update_checking) {
+            _ if crate::update::package_managed() => UpdateStatus::PackageManager,
             (_, Some(true)) => UpdateStatus::Checking,
             (Some(outcome), _) => UpdateStatus::Done(outcome),
             (None, _) => UpdateStatus::NotChecked,

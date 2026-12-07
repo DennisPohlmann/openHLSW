@@ -735,5 +735,6 @@
  "Downloading {file}...": "Ladataan {file}...",
  "Downloaded and checked (SHA-256): {file}": "Ladattu ja tarkistettu (SHA-256): {file}",
  "Show in folder": "Näytä kansiossa",
- "Download failed: {e}": "Lataus epäonnistui: {e}"
+ "Download failed: {e}": "Lataus epäonnistui: {e}",
+ "Updates come with the package manager (apt / dnf).": "Päivitykset tulevat paketinhallinnan kautta (apt / dnf)."
 }

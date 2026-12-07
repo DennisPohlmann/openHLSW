@@ -703,5 +703,6 @@
  "Downloading {file}...": "{file} downloaden...",
  "Downloaded and checked (SHA-256): {file}": "Gedownload en gecontroleerd (SHA-256): {file}",
  "Show in folder": "Tonen in map",
- "Download failed: {e}": "Downloaden mislukt: {e}"
+ "Download failed: {e}": "Downloaden mislukt: {e}",
+ "Updates come with the package manager (apt / dnf).": "Updates komen via het pakketbeheer (apt / dnf)."
 }

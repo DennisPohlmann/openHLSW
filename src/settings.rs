@@ -1265,7 +1265,11 @@ impl SettingsDialog {
             },
         );
         group_box(ui, p, tr!("Updates"), ui.available_width() - 20.0, |ui| {
-            ui.checkbox(&mut d.check_updates, tr!("Check for updates on startup"));
+            if crate::update::package_managed() {
+                ui.label(tr!("Updates come with the package manager (apt / dnf)."));
+            } else {
+                ui.checkbox(&mut d.check_updates, tr!("Check for updates on startup"));
+            }
         });
     }
 

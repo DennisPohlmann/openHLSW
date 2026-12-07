@@ -1,0 +1,102 @@
+name: package repository
+
+# Publishes the signed APT and DNF repositories on GitHub Pages
+# (https://dennispohlmann.github.io/openHLSW/) from the .deb and .rpm packages of the last
+# three releases. build.yml runs it after the packages are added to a release; run it by
+# hand (Actions -> package repository -> Run workflow) to publish it again.
+# The packages install /etc/apt/sources.list.d/openhlsw.list or
+# /etc/yum.repos.d/openhlsw.repo, so `apt upgrade` / `dnf upgrade` update them.
+#
+# Needs the environment "package-signing" (deployments from main only) with the secrets
+# PACKAGE_SIGNING_KEY (the armored private OpenPGP key whose public key is
+# packaging/linux/repo/openhlsw-archive-keyring.asc) and PACKAGE_SIGNING_PASSPHRASE, and
+# Settings -> Pages -> Source "GitHub Actions".
+# The .rpm files are signed here (rpmsign), the APT Release file and the repomd.xml of
+# each RPM architecture too. GitHub Pages sites may be at most 1 GB, hence three releases.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    # The signing key is an environment secret that only main can use.
+    environment: package-signing
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q apt-utils createrepo-c rpm
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+          PASSPHRASE: ${{ secrets.PACKAGE_SIGNING_PASSPHRASE }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::The secrets PACKAGE_SIGNING_KEY and PACKAGE_SIGNING_PASSPHRASE are missing."
+            exit 1
+          fi
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          printf '%s' "$PASSPHRASE" > "$RUNNER_TEMP/passphrase"
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/ { print $10; exit }')
+          # Only the key whose public part the packages install may sign.
+          [ -n "$fpr" ] && gpg --batch --with-colons --show-keys packaging/linux/repo/openhlsw-archive-keyring.asc \
+            | grep -q ":$fpr:" \
+            || { echo "::error::PACKAGE_SIGNING_KEY is not the key in packaging/linux/repo/openhlsw-archive-keyring.asc"; exit 1; }
+          {
+            echo "GNUPGHOME=$GNUPGHOME"
+            echo "GPG_KEY_ID=$fpr"
+            echo "GPG_PASSPHRASE_FILE=$RUNNER_TEMP/passphrase"
+          } >> "$GITHUB_ENV"
+      - name: Packages of the last three releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir packages
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts \
+              --exclude-pre-releases --limit 3 --json tagName --jq '.[].tagName'); do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" -D packages -p '*.deb' -p '*.rpm'
+          done
+          ls -l packages
+      - name: Sign the .rpm files
+        run: |
+          rpmsign --addsign --define "_gpg_name $GPG_KEY_ID" \
+            --define "_gpg_sign_cmd_extra_args --pinentry-mode loopback --passphrase-file $GPG_PASSPHRASE_FILE" \
+            packages/*.rpm
+      - name: Build the repositories
+        run: tools/build-package-repo.sh packages site
+      - name: Check the signatures
+        run: |
+          gpg --batch --verify site/apt/dists/stable/InRelease
+          rpm --dbpath "$RUNNER_TEMP/rpmdb" --initdb
+          rpm --dbpath "$RUNNER_TEMP/rpmdb" --import packaging/linux/repo/openhlsw-archive-keyring.asc
+          rpm --dbpath "$RUNNER_TEMP/rpmdb" --checksig site/rpm/*/*.rpm
+      - name: Forget the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/gnupg" "$RUNNER_TEMP/passphrase"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

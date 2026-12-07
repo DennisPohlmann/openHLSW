@@ -740,5 +740,6 @@
  "Downloading {file}...": "正在下載 {file}...",
  "Downloaded and checked (SHA-256): {file}": "已下載並驗證 (SHA-256)：{file}",
  "Show in folder": "在資料夾中顯示",
- "Download failed: {e}": "下載失敗：{e}"
+ "Download failed: {e}": "下載失敗：{e}",
+ "Updates come with the package manager (apt / dnf).": "更新透過套件管理員 (apt / dnf) 提供。"
 }

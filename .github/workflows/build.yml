@@ -499,3 +499,15 @@ jobs:
           fi
           echo "$missing"
           gh release upload "v$RELEASE" $missing --clobber --repo "$GITHUB_REPOSITORY"
+
+  # APT and DNF repositories on GitHub Pages, from the packages of the last releases.
+  package-repo:
+    name: package repository
+    needs: upload
+    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/package-repo.yml
+    secrets: inherit
