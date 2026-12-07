@@ -68,7 +68,7 @@ Ready-made packages are on the [releases page](https://github.com/DennisPohlmann
   gpg --show-keys --with-fingerprint /usr/share/keyrings/openhlsw-archive-keyring.asc
   # 3. Add the repository; its line names the key with
   #    signed-by=/usr/share/keyrings/openhlsw-archive-keyring.asc, so APT trusts this key
-  #    for this repository only
+  #    for this repository only, and the architectures with arch=amd64,arm64,riscv64
   sudo curl -fsSLo /etc/apt/sources.list.d/openhlsw.list \
     https://raw.githubusercontent.com/DennisPohlmann/openHLSW/main/packaging/linux/repo/openhlsw.list
   # 4. Install
@@ -94,7 +94,12 @@ Ready-made packages are on the [releases page](https://github.com/DennisPohlmann
   sudo dnf install openhlsw                           # or openhlsw-headless
   ```
 
-  Updates then come with `sudo apt update && sudo apt upgrade` or `sudo dnf upgrade`. The
+  Updates then come with `sudo apt update && sudo apt upgrade` or `sudo dnf upgrade`.
+  With a repository file from v0.12.0 or set up before, `apt update` on a system with a
+  second architecture (such as i386) says "Skipping acquire of configured file
+  'main/binary-i386/Packages'"; that is harmless, and from v0.12.1 on the file names the
+  architectures and the notice is gone (an unchanged file is replaced on the upgrade;
+  set up by hand, download it again as in step 3). The
   repository (`https://dennispohlmann.github.io/openHLSW/`, `apt/` and `rpm/<architecture>/`)
   keeps the packages of the last three releases; its APT `InRelease` / `Release.gpg`, the
   `repomd.xml` of each RPM architecture and every `.rpm` are signed with this key. Installed
