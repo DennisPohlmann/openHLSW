@@ -114,6 +114,7 @@ impl<'a> NativeWindow<'a> {
         let mut close = false;
         let mut new_size = None;
         let mut shortfall = None;
+        let mut native = false;
         ctx.show_viewport_immediate(id, builder, |ui, class| {
             let mut content = |ui: &mut Ui| {
                 if let Some(add) = add.take() {
@@ -125,6 +126,7 @@ impl<'a> NativeWindow<'a> {
                 content(ui);
                 return;
             }
+            native = true;
             if ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape)) {
                 close = true;
             }
@@ -149,6 +151,9 @@ impl<'a> NativeWindow<'a> {
                     }
                 });
         });
+        if native {
+            keep_on_top(ctx, id, now);
+        }
         if let Some((size, missing)) = shortfall {
             ctx.data_mut(|d| d.insert_temp(fix_id, (missing, None::<f64>)));
             ctx.send_viewport_cmd_to(
@@ -175,4 +180,42 @@ impl<'a> NativeWindow<'a> {
         }
         result
     }
+}
+
+/// Modal like HLSW's dialogs: while one is open, the window it was opened from takes no
+/// clicks, and clicking it brings the dialog back in front instead of hiding it behind.
+/// egui cannot make a viewport the child of another, so this is done by hand. Wayland lets no
+/// program raise its own window: there the compositor is only asked for attention.
+fn keep_on_top(ctx: &egui::Context, id: ViewportId, now: f64) {
+    // An invisible layer above everything of the parent window takes its clicks, like the
+    // backdrop of `egui::Modal`; as the modal layer it also keeps the keyboard focus away.
+    let rect = ctx.content_rect();
+    egui::Area::new(egui::Id::unique("native_dialog_modal"))
+        .order(egui::Order::Debug)
+        .fixed_pos(rect.min)
+        .interactable(true)
+        .show(ctx, |ui| {
+            ui.memory_mut(|m| m.set_modal_layer(ui.layer_id()));
+            ui.allocate_response(rect.size(), egui::Sense::CLICK | egui::Sense::DRAG);
+        });
+    if ctx.input(|i| i.viewport().focused != Some(true)) {
+        return;
+    }
+    // The parent got the focus: hand it back, at most twice a second while the window
+    // manager has not done so yet. Only if that did not help (Wayland), ask for attention:
+    // on X11 the attention flag would stay on the dialog after it got the focus.
+    let sent_id = egui::Id::unique(("dialog_refocus", id));
+    let sent: Option<f64> = ctx.data(|d| d.get_temp(sent_id));
+    if sent.is_some_and(|t| now - t < 0.5) {
+        return;
+    }
+    ctx.data_mut(|d| d.insert_temp(sent_id, now));
+    ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Focus);
+    if sent.is_some_and(|t| now - t < 1.5) {
+        ctx.send_viewport_cmd_to(
+            id,
+            egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational),
+        );
+    }
+    ctx.request_repaint_after(std::time::Duration::from_millis(500));
 }
