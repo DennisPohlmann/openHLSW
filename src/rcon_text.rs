@@ -143,8 +143,10 @@ pub fn stock_maps(app_id: u32, folder: &str) -> &'static [&'static str] {
 /// `maps *` output: every token ending in ".bsp" (any case: srcds prints the real file
 /// name, say "de_Foo.BSP"), without path and extension.
 pub fn parse_map_list(text: &str) -> Vec<String> {
+    // Control characters too: a NUL or escape next to a name is invisible in the console
+    // but would hide the map here.
     let mut maps: Vec<String> = text
-        .split_whitespace()
+        .split(|c: char| c.is_whitespace() || c.is_control())
         .filter_map(|t| {
             let (name, ext) = t.split_at_checked(t.len().checked_sub(4)?)?;
             ext.eq_ignore_ascii_case(".bsp").then_some(name)
@@ -194,7 +196,6 @@ pub fn map_matches(pattern: &str, name: &str) -> bool {
     pat[pi..].iter().all(|&c| c == '*')
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,8 +205,11 @@ mod tests {
         // CS:S answer with a newly uploaded map whose extension is upper case.
         let text = "-------------\nDir:  maps/*.bsp\nPENDING:   (fs) de_dust2.bsp\r\n\
                     PENDING:   (fs) de_NewMap.BSP\nPENDING:   (fs) cs_office.bsp\n\
-                    PENDING:   (fs) de_x.bsp.bz2\n";
-        assert_eq!(parse_map_list(text), vec!["cs_office", "de_dust2", "de_NewMap"]);
+                    PENDING:   (fs) de_x.bsp.bz2\n\0PENDING:   (fs) de_late.bsp\0\x1b[0m\n";
+        assert_eq!(
+            parse_map_list(text),
+            vec!["cs_office", "de_dust2", "de_late", "de_NewMap"]
+        );
         assert!(parse_map_list("é.bs bsp .bsp").is_empty());
     }
 }

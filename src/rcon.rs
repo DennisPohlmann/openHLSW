@@ -79,6 +79,9 @@ struct Packet {
 pub struct RconClient {
     stream: TcpStream,
     last_id: i32,
+    /// The server has ended an answer with the mirrored terminator (srcds): its answers
+    /// are then always waited for in full, however long it pauses in between.
+    ends_answers: bool,
 }
 
 impl RconClient {
@@ -89,7 +92,11 @@ impl RconClient {
         stream.set_read_timeout(Some(timeout))?;
         stream.set_write_timeout(Some(timeout))?;
 
-        let mut client = Self { stream, last_id: 0 };
+        let mut client = Self {
+            stream,
+            last_id: 0,
+            ends_answers: false,
+        };
         let auth_id = client.next_id();
         client.send(auth_id, SERVERDATA_AUTH, password.as_bytes())?;
 
@@ -128,6 +135,7 @@ impl RconClient {
         self.send(terminator, SERVERDATA_RESPONSE_VALUE, b"")?;
 
         let mut output = Vec::new();
+        let mut srcds_style = false;
         let mut received = 0usize;
         let full_timeout = self.stream.read_timeout().ok().flatten();
         let result = loop {
@@ -149,12 +157,18 @@ impl RconClient {
             // terminator, so only an empty (or srcds 0x0100) body ends the answer.
             let end_marker = packet.body.is_empty() || packet.body == [0, 1];
             if packet.id == terminator && end_marker {
+                // srcds: output with the command's id, then the end marker. CS2 tags its
+                // output with the terminator's id and does not end every answer.
+                self.ends_answers |= srcds_style;
                 break Ok(());
             }
             if (packet.id == id || packet.id == terminator) && !end_marker {
-                if output.is_empty() {
+                // A slow `maps *` on srcds pauses for seconds between packets: only cut the
+                // answer short on servers that never sent the end marker (CS2, others).
+                if output.is_empty() && !self.ends_answers {
                     let _ = self.stream.set_read_timeout(Some(QUIET_AFTER_OUTPUT));
                 }
+                srcds_style |= packet.id == id;
                 output.extend_from_slice(&packet.body);
             }
             // Anything else (e.g. the trailing 0x00000100 packet srcds sends after
@@ -354,7 +368,9 @@ impl GoldSrcRcon {
             }
         }
         self.send_raw(format!("rcon {} \"{password}\" {command}\n", self.challenge).as_bytes())?;
-        self.send_raw(format!("rcon {} \"{password}\" echo {marker}\n", self.challenge).as_bytes())?;
+        self.send_raw(
+            format!("rcon {} \"{password}\" echo {marker}\n", self.challenge).as_bytes(),
+        )?;
 
         let mut output = Vec::new();
         let mut splits: std::collections::HashMap<u32, Vec<(u8, u8, Vec<u8>)>> =
@@ -482,6 +498,45 @@ mod tests {
     }
 
     #[test]
+    fn source_slow_answer_is_complete() {
+        // srcds answers `maps *` in parts with a pause longer than QUIET_AFTER_OUTPUT,
+        // then mirrors the terminator.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let (mut c, _) = listener.accept().unwrap();
+            let _ = c.write_all(&source_packet(1, SERVERDATA_AUTH_RESPONSE, b""));
+            let mut buf = [0u8; 256];
+            // Command ids 2 and 4, terminators 3 and 5 (sent together, read in one go).
+            let _ = c.read(&mut buf);
+            let _ = c.write_all(&source_packet(
+                2,
+                SERVERDATA_RESPONSE_VALUE,
+                b"hostname: x\n",
+            ));
+            let _ = c.write_all(&source_packet(3, SERVERDATA_RESPONSE_VALUE, b""));
+            let _ = c.read(&mut buf);
+            let _ = c.write_all(&source_packet(
+                4,
+                SERVERDATA_RESPONSE_VALUE,
+                b"(fs) a.bsp\n",
+            ));
+            std::thread::sleep(QUIET_AFTER_OUTPUT + Duration::from_millis(500));
+            let _ = c.write_all(&source_packet(
+                4,
+                SERVERDATA_RESPONSE_VALUE,
+                b"(fs) b.bsp\n",
+            ));
+            let _ = c.write_all(&source_packet(5, SERVERDATA_RESPONSE_VALUE, b""));
+            std::thread::sleep(Duration::from_secs(1));
+        });
+        let mut client =
+            RconClient::connect(addr, &test_password(), Duration::from_secs(5)).unwrap();
+        assert_eq!(client.exec("status").unwrap(), "hostname: x\n");
+        assert_eq!(client.exec("maps *").unwrap(), "(fs) a.bsp\n(fs) b.bsp\n");
+    }
+
+    #[test]
     fn source_login_does_not_wait_for_ever() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -562,8 +617,8 @@ mod tests {
                 }
             }
         });
-        let mut client = GoldSrcRcon::connect(addr, &test_password(), Duration::from_secs(3))
-            .expect("connect");
+        let mut client =
+            GoldSrcRcon::connect(addr, &test_password(), Duration::from_secs(3)).expect("connect");
         assert_eq!(
             client.exec("maps *").unwrap(),
             "Dir:  maps/*.bsp\ncrossfire.bsp\ndod_anzio.bsp\ndod_avalanche.bsp\n"
