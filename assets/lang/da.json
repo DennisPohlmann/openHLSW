@@ -85,7 +85,7 @@
  "Change Level": "Skift bane",
  "Change Value": "Ændr værdi",
  "Change Value...": "Ændr værdi...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "Skift bane til '{map}'?\n\nRcon-kommando: 'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "Skift bane til '{map}'?\n\nRcon-kommando: '{command}'",
  "Changelog": "Ændringslog",
  "Changing level to {map}": "Skifter bane til {map}",
  "Changing level to {map}…": "Skifter bane til {map}…",

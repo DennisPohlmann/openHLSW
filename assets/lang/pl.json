@@ -89,7 +89,7 @@
  "Change Level": "Zmień mapę",
  "Change Value": "Zmień wartość",
  "Change Value...": "Zmień wartość...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "Zmienić mapę na '{map}'?\n\nPolecenie Rcon: 'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "Zmienić mapę na '{map}'?\n\nPolecenie Rcon: '{command}'",
  "Changelog": "Lista zmian",
  "Changing level to {map}": "Zmiana mapy na {map}",
  "Changing level to {map}…": "Zmiana mapy na {map}…",

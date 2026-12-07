@@ -762,6 +762,28 @@ impl Server {
         }
     }
 
+    /// `amx_map` (AMX Mod X) or `sm_map` (SourceMod) if the server has it (public cvar in
+    /// the rules). Both check the map, tell the players and log the change, then run the
+    /// engine's changelevel a few seconds later.
+    fn admin_map_cmd(&self) -> Option<&'static str> {
+        if self.rule("amxmodx_version").is_some() {
+            Some("amx_map")
+        } else if self.rule("sourcemod_version").is_some() {
+            Some("sm_map")
+        } else {
+            None
+        }
+    }
+
+    /// The command that changes the level to `map`.
+    fn change_level_cmd(&self, with_admin_plugin: bool, map: &str) -> String {
+        let cmd = with_admin_plugin
+            .then(|| self.admin_map_cmd())
+            .flatten()
+            .unwrap_or("changelevel");
+        format!("{cmd} {map}")
+    }
+
     fn matches(&self, needle: &str) -> bool {
         if needle.is_empty() {
             return true;
@@ -3164,7 +3186,11 @@ impl OpenHlswApp {
                                         count = ids.len(),
                                         map = map
                                     ));
-                                    s.rcon_send(format!("changelevel {map}"), RconTag::Console);
+                                    let cmd = s.change_level_cmd(
+                                        self.settings.change_level_with_admin_plugin,
+                                        &map,
+                                    );
+                                    s.rcon_send(cmd, RconTag::Console);
                                 }
                             }
                         },
@@ -4284,6 +4310,7 @@ impl OpenHlswApp {
             }
             Action::ChangeLevelConfirmed(id, map) => {
                 let kick_all = self.settings.kick_all_on_map_change;
+                let with_admin_plugin = self.settings.change_level_with_admin_plugin;
                 if let Some(s) = self.server_mut(id) {
                     if s.rcon_password.is_empty() {
                         s.maps_status = tr!("No RCON password set (Rcon Config tab).").into();
@@ -4295,7 +4322,8 @@ impl OpenHlswApp {
                         s.pending_change = Some(map.clone());
                         s.rcon_send("status", RconTag::KickAllStatus);
                     } else {
-                        s.rcon_send(format!("changelevel {map}"), RconTag::Console);
+                        let cmd = s.change_level_cmd(with_admin_plugin, &map);
+                        s.rcon_send(cmd, RconTag::Console);
                     }
                     s.maps_status = tr!("Changing level to {map}…", map = map);
                     self.status_message = tr!("Changing level to {map}", map = map);
@@ -6677,10 +6705,16 @@ impl OpenHlswApp {
                     .unwrap_or_default();
                 tr!("Delete {address} {name}?", address = addr, name = name)
             }
-            Dialog::Confirm(Confirm::ChangeLevel(_, map)) => {
+            Dialog::Confirm(Confirm::ChangeLevel(id, map)) => {
+                let with_admin_plugin = self.settings.change_level_with_admin_plugin;
+                let command = self.server(*id).map_or_else(
+                    || format!("changelevel {map}"),
+                    |s| s.change_level_cmd(with_admin_plugin, map),
+                );
                 tr!(
-                    "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'",
-                    map = map
+                    "Change level to '{map}'?\n\nRcon Command: '{command}'",
+                    map = map,
+                    command = command
                 )
             }
             Dialog::Confirm(Confirm::ConnectNoPassword(_)) => {
@@ -7315,6 +7349,7 @@ impl OpenHlswApp {
         // An open dialog (the "Change level to …?" question) keeps the keys.
         let keys = self.dialog.is_none();
         let kick_all = &mut self.settings.kick_all_on_map_change;
+        let with_admin_plugin = &mut self.settings.change_level_with_admin_plugin;
         let s = &mut self.servers[idx];
         let id = s.id;
         let current = s.info.as_ref().map(|i| i.map.clone()).unwrap_or_default();
@@ -7349,6 +7384,16 @@ impl OpenHlswApp {
                 if ui
                     .checkbox(kick_all, tr!("Kick all on map\nchange"))
                     .changed()
+                {
+                    actions.push(Action::SaveConfig);
+                }
+                if let Some(cmd) = s.admin_map_cmd()
+                    && ui
+                        .checkbox(with_admin_plugin, tr!("Change with {command}", command = cmd))
+                        .on_hover_text(tr!(
+                            "The admin plugin announces the change to the players, logs it and changes the level a few seconds later."
+                        ))
+                        .changed()
                 {
                     actions.push(Action::SaveConfig);
                 }
@@ -13528,6 +13573,22 @@ mod tests {
             ..own
         };
         assert_eq!(rcon_options(&huge, true, false).2, 600);
+    }
+
+    #[test]
+    fn change_level_uses_the_admin_plugin_only_when_asked_and_installed() {
+        let (notifier, _events) = Notifier::new(egui::Context::default());
+        let address = ServerAddress::parse("203.0.113.10:27015").unwrap();
+        let mut s = Server::new(1, address, &notifier);
+        assert_eq!(s.change_level_cmd(true, "dod_anzio"), "changelevel dod_anzio");
+        s.rules.push(Rule {
+            key: "amxmodx_version".into(),
+            value: "1.10.0".into(),
+        });
+        assert_eq!(s.change_level_cmd(false, "dod_anzio"), "changelevel dod_anzio");
+        assert_eq!(s.change_level_cmd(true, "dod_anzio"), "amx_map dod_anzio");
+        s.rules[0].key = "sourcemod_version".into();
+        assert_eq!(s.change_level_cmd(true, "de_dust2"), "sm_map de_dust2");
     }
 
     #[test]

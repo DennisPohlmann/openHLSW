@@ -89,7 +89,7 @@
  "Change Level": "Pályaváltás",
  "Change Value": "Érték módosítása",
  "Change Value...": "Érték módosítása...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "Pályaváltás erre: '{map}'?\n\nRcon parancs: 'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "Pályaváltás erre: '{map}'?\n\nRcon parancs: '{command}'",
  "Changelog": "Változásnapló",
  "Changing level to {map}": "Pályaváltás erre: {map}",
  "Changing level to {map}…": "Pályaváltás erre: {map}…",

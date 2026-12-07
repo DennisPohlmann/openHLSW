@@ -89,7 +89,7 @@
  "Change Level": "Vaihda karttaa",
  "Change Value": "Muuta arvoa",
  "Change Value...": "Muuta arvoa...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "Vaihdetaanko kartaksi '{map}'?\n\nRcon-komento: 'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "Vaihdetaanko kartaksi '{map}'?\n\nRcon-komento: '{command}'",
  "Changelog": "Muutosloki",
  "Changing level to {map}": "Vaihdetaan kartaksi {map}",
  "Changing level to {map}…": "Vaihdetaan kartaksi {map}…",

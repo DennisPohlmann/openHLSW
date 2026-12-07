@@ -89,7 +89,7 @@
  "Change Level": "Harita Değiştir",
  "Change Value": "Değeri değiştir",
  "Change Value...": "Değeri değiştir...",
- "Change level to '{map}'?\n\nRcon Command: 'changelevel {map}'": "Harita '{map}' olarak değiştirilsin mi?\n\nRcon komutu: 'changelevel {map}'",
+ "Change level to '{map}'?\n\nRcon Command: '{command}'": "Harita '{map}' olarak değiştirilsin mi?\n\nRcon komutu: '{command}'",
  "Changelog": "Değişiklik günlüğü",
  "Changing level to {map}": "Harita {map} olarak değiştiriliyor",
  "Changing level to {map}…": "Harita {map} olarak değiştiriliyor…",
