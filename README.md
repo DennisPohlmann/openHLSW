@@ -1,3 +1,5 @@
+<p align="center"><img src="packaging/linux/openhlsw.png" alt="openHLSW icon" width="128"></p>
+
 # openHLSW
 
 A free remake of **HLSW** – the game server browser and RCON admin tool – for Windows,
