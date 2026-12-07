@@ -473,8 +473,11 @@ jobs:
     env:
       RELEASE: ${{ needs.release.outputs.version }}
     steps:
+      # Only the packages: a re-run (macOS retry) also has the Pages artifact of the
+      # package repository, which must not end up in the release.
       - uses: actions/download-artifact@v8
         with:
+          pattern: openhlsw-*
           path: dist
           merge-multiple: true
       # Every package gets its own <package>.sha256 with its SHA-256 checksum;
