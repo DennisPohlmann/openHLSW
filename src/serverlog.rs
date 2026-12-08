@@ -334,7 +334,7 @@ pub fn parse_chat_line(line: &str) -> Option<ChatLine> {
             name: "Console".into(),
             team: String::new(),
             team_only: false,
-            text: text.strip_suffix('"').unwrap_or(text).to_string(),
+            text: quoted_text(text),
             own: false,
         });
     }
@@ -351,7 +351,7 @@ pub fn parse_chat_line(line: &str) -> Option<ChatLine> {
     parts.next()?;
     parts.next()?;
     let name = parts.next()?.to_string();
-    let text = text.strip_suffix('"').unwrap_or(text).to_string();
+    let text = quoted_text(text);
     Some(ChatLine {
         time,
         name,
@@ -360,6 +360,14 @@ pub fn parse_chat_line(line: &str) -> Option<ChatLine> {
         text,
         own: false,
     })
+}
+
+/// The message after the opening quote, without the closing quote. Current HLDS builds put
+/// a line break before the closing quote of `rcon say` (`Server say "hi\n"`), which would
+/// keep our own message from being recognised in the log and show it twice.
+fn quoted_text(text: &str) -> String {
+    let text = text.trim_end();
+    text.strip_suffix('"').unwrap_or(text).trim_end().to_string()
 }
 
 /// HLDS logs every RCON command with its password: `Rcon: "rcon <challenge> "<password>"
@@ -381,7 +389,20 @@ pub fn mask_rcon_password(line: String) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{logaddress_command, parse_log_packet};
+    use super::{logaddress_command, parse_chat_line, parse_log_packet};
+
+    #[test]
+    fn chat_text_without_line_break_before_the_closing_quote() {
+        let c = parse_chat_line("L 12/08/2026 - 09:05:39: Server say \"hi there\n\"\n").unwrap();
+        assert_eq!((c.name.as_str(), c.text.as_str()), ("Console", "hi there"));
+        let c = parse_chat_line("12/08/2026 - 09:05:39: Server say \"hi there\"").unwrap();
+        assert_eq!(c.text, "hi there");
+        let c = parse_chat_line(
+            "12/08/2026 - 09:05:39: \"Bob<2><STEAM_1:0:1><CT>\" say \"gg \"quoted\"\n\"",
+        )
+        .unwrap();
+        assert_eq!(c.text, "gg \"quoted\"");
+    }
 
     #[test]
     fn logaddress_command_per_engine() {
