@@ -933,7 +933,8 @@ mod tests {
     #[test]
     fn quake_bad_password() {
         let (addr, server) = quake_server(test_password(), 1, |_| Vec::new());
-        let e = QuakeRcon::connect(addr, "wrong", Duration::from_secs(5))
+        let wrong = format!("{}x", test_password());
+        let e = QuakeRcon::connect(addr, &wrong, Duration::from_secs(5))
             .err()
             .unwrap();
         assert!(matches!(e, RconError::BadPassword), "{e:?}");
