@@ -58,6 +58,7 @@ def qrule(g):
     return r
 VALVE={'CS15','CS16','CS2','CSCZ','CSGO','CSS','DoD','DoDS','GMod','HL','HLWON','HL2','HL2DM','L4D','L4D2','TF2'}
 def rcon(g):
+    if g['proto'] in('Quake3','Quake'): return "yes, Quake RCON"
     if g['proto']!='A2s': return "no"
     if g['q'] or g['diff']: return "no (own query port)"
     if g['key'] in VALVE: return "yes"

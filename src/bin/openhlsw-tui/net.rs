@@ -10,7 +10,7 @@ use openhlsw::a2s::{self, Player, QueryMeta, Rule, ServerInfo};
 use openhlsw::address::ServerAddress;
 use openhlsw::gamespy2;
 use openhlsw::query::{self, Protocol};
-use openhlsw::rcon::{GoldSrcRcon, RconClient, RconError};
+use openhlsw::rcon::{GoldSrcRcon, QuakeRcon, RconClient, RconError, RconKind};
 use openhlsw::serverlog::{self, LogListener, PortMapper, PortMapping};
 
 const QUERY_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -301,6 +301,7 @@ fn log_target(
 enum Conn {
     Source(RconClient),
     GoldSrc(GoldSrcRcon),
+    Quake(QuakeRcon),
 }
 
 impl Conn {
@@ -308,6 +309,7 @@ impl Conn {
         match self {
             Conn::Source(c) => c.exec(command),
             Conn::GoldSrc(c) => c.exec(command),
+            Conn::Quake(c) => c.exec(command),
         }
     }
 }
@@ -321,7 +323,7 @@ pub fn spawn_rcon(
     id: Id,
     address: ServerAddress,
     password: String,
-    goldsrc: bool,
+    kind: RconKind,
 ) -> Sender<Request> {
     let (req_tx, req_rx): (Sender<Request>, Receiver<Request>) = mpsc::channel();
     let tx = tx.clone();
@@ -335,10 +337,16 @@ pub fn spawn_rcon(
         };
         let connect = || -> Result<Conn, RconError> {
             let addr = address.resolve().map_err(RconError::Io)?;
-            if goldsrc {
-                GoldSrcRcon::connect(addr, &password, RCON_TIMEOUT).map(Conn::GoldSrc)
-            } else {
-                RconClient::connect(addr, &password, RCON_TIMEOUT).map(Conn::Source)
+            match kind {
+                RconKind::Source => {
+                    RconClient::connect(addr, &password, RCON_TIMEOUT).map(Conn::Source)
+                }
+                RconKind::GoldSrc => {
+                    GoldSrcRcon::connect(addr, &password, RCON_TIMEOUT).map(Conn::GoldSrc)
+                }
+                RconKind::Quake => {
+                    QuakeRcon::connect(addr, &password, RCON_TIMEOUT).map(Conn::Quake)
+                }
             }
         };
         // Opens the connection when there is none and runs `command` ("" only logs in).
@@ -403,13 +411,23 @@ pub fn spawn_rcon(
                     http_path,
                 } => {
                     let mut sent = Vec::new();
-                    let result = log_target(&address, internet, port, public_ip)
-                        .map_err(Failure::Other)
+                    let result = if kind == RconKind::Quake {
+                        // Quake engines write their log only to a file (g_log).
+                        Err(Failure::Other(
+                            "This game cannot send its log over the network".to_string(),
+                        ))
+                    } else {
+                        Ok(())
+                    };
+                    let result = result
+                        .and_then(|()| {
+                            log_target(&address, internet, port, public_ip).map_err(Failure::Other)
+                        })
                         .and_then(|(target, server)| {
                             let cmd = serverlog::logaddress_command(
                                 target,
                                 http_path.as_deref(),
-                                goldsrc,
+                                kind == RconKind::GoldSrc,
                             );
                             for command in [cmd.as_str(), "log on"] {
                                 sent.push((command.to_string(), run(&mut conn, command)?));

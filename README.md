@@ -163,7 +163,11 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   marked players. Rules: copy and change values; after the cvars, HLSW's grey server info
   rows (`gamedir`, `gamename`, `steamid`, `clientcount`, …, `game_id`).
 
-**RCON** (Source over TCP, Half-Life 1 over UDP)
+**RCON** (Source over TCP, Half-Life 1 and Quake engines over UDP)
+- Quake engine games (Wolfenstein: Enemy Territory, ET: Legacy, Quake 2 / 3, Return to
+  Castle Wolfenstein, Call of Duty 1–4, Urban Terror, Jedi Knight …): Console, Chat and
+  `status` with Quake RCON (`rcon <password> <command>` over UDP); no server log, Ban List
+  or Change Level there ([docs/games.md](docs/games.md#3-rcon-remote-console)).
 - Rcon Config with Auto Update Status and server log (Get Log LAN / Internet). Hide, Save,
   Auto Update Status and its interval (`status` every 30 s by default, 5–600 s) are kept
   per server; new servers start with Hide and Auto Update Status on and Save off.

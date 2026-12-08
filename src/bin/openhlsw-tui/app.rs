@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use openhlsw::a2s::{Player, Rule, ServerInfo};
 use openhlsw::address::ServerAddress;
 use openhlsw::query::Protocol;
+use openhlsw::rcon::RconKind;
 use openhlsw::rcon_text::{self, BanEntry};
 use openhlsw::serverlog::{self, LogListener, MappedPort, PortMapper, PortMapping};
 use ratatui::crossterm::event::{
@@ -1188,12 +1189,15 @@ impl App {
             self.say("Enter the RCON password first (Rcon Config), then Test");
             return None;
         };
-        let (id, address, goldsrc) = (
-            s.id,
-            s.address.clone(),
-            s.info.as_ref().is_some_and(|i| i.goldsrc),
-        );
-        let tx = net::spawn_rcon(&self.tx, id, address, password, goldsrc);
+        let kind = if matches!(s.protocol(), Some(Protocol::Quake3 | Protocol::Quake)) {
+            RconKind::Quake
+        } else if s.info.as_ref().is_some_and(|i| i.goldsrc) {
+            RconKind::GoldSrc
+        } else {
+            RconKind::Source
+        };
+        let (id, address) = (s.id, s.address.clone());
+        let tx = net::spawn_rcon(&self.tx, id, address, password, kind);
         if let Some(s) = self.server_mut(id) {
             s.rcon.session = Some(tx.clone());
         }

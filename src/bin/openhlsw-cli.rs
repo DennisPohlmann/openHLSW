@@ -12,7 +12,8 @@ use std::time::Duration;
 use openhlsw::a2s;
 use openhlsw::address::ServerAddress;
 use openhlsw::clean_terminal_text as clean;
-use openhlsw::rcon::{GoldSrcRcon, RconClient};
+use openhlsw::query::quake;
+use openhlsw::rcon::{GoldSrcRcon, QuakeRcon, RconClient, RconKind};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -41,12 +42,28 @@ fn main() -> ExitCode {
         } else {
             args[1].clone()
         };
-        // GoldSrc (Half-Life 1) servers use UDP RCON.
-        let goldsrc = a2s::query_info(addr, TIMEOUT).is_ok_and(|(i, _)| i.goldsrc);
-        let result = if goldsrc {
-            GoldSrcRcon::connect(addr, &password, TIMEOUT).and_then(|mut c| c.exec(&command))
-        } else {
-            RconClient::connect(addr, &password, TIMEOUT).and_then(|mut c| c.exec(&command))
+        // GoldSrc (Half-Life 1) and Quake engine servers use UDP RCON.
+        let kind = match a2s::query_info(addr, TIMEOUT) {
+            Ok((i, _)) if i.goldsrc => RconKind::GoldSrc,
+            Ok(_) => RconKind::Source,
+            Err(_)
+                if quake::query_quake3(addr, TIMEOUT, false).is_ok()
+                    || quake::query_quake(addr, TIMEOUT).is_ok() =>
+            {
+                RconKind::Quake
+            }
+            Err(_) => RconKind::Source,
+        };
+        let result = match kind {
+            RconKind::Source => {
+                RconClient::connect(addr, &password, TIMEOUT).and_then(|mut c| c.exec(&command))
+            }
+            RconKind::GoldSrc => {
+                GoldSrcRcon::connect(addr, &password, TIMEOUT).and_then(|mut c| c.exec(&command))
+            }
+            RconKind::Quake => {
+                QuakeRcon::connect(addr, &password, TIMEOUT).and_then(|mut c| c.exec(&command))
+            }
         };
         return match result {
             Ok(out) => {

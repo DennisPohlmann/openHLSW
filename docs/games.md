@@ -58,18 +58,32 @@ server answers with ICMP "port unreachable" (README, *Good to know*, *Query limi
 
 ## 3. RCON (remote console)
 
-RCON in openHLSW is **Valve RCON only**:
+RCON in openHLSW:
 
 - **Source / Counter-Strike 2**: Source RCON over **TCP** on the **game port**.
 - **Half-Life 1 (GoldSrc)**: RCON over **UDP** on the game port.
-- Servers added with a separate query port (`ip:gameport:queryport`) and all non-Valve
-  protocols have **no RCON** in openHLSW.
+- **Quake engines** (Quake 2, QuakeWorld, Quake 3 and the games built on them: Wolfenstein:
+  Enemy Territory, ET: Legacy, Return to Castle Wolfenstein, Call of Duty 1, 2, 4, World at
+  War, Modern Warfare 2, Jedi Knight 2 / 3, Urban Terror, Soldier of Fortune 2 …): Quake
+  RCON over **UDP** on the game port (`rcon <password> <command>`, see below).
+- Servers added with a separate query port (`ip:gameport:queryport`), Medal of Honor and
+  all other protocols have **no RCON** in openHLSW.
 
 On the game server set an RCON password, e.g. in `server.cfg`:
 
 ```
 rcon_password "choose-a-long-password"
 ```
+
+Quake 3, Enemy Territory, ET: Legacy, Return to Castle Wolfenstein, Jedi Knight and Urban
+Terror use `rconpassword` (Call of Duty, Quake 2 and QuakeWorld: `rcon_password`):
+
+```
+set rconpassword "choose-a-long-password"
+```
+
+The password must not contain spaces: these servers take everything after the first word
+as the command.
 
 For Source servers the TCP game port must be open as well as the UDP one.
 openHLSW only logs in when you click **Test** (or press Enter) in *Rcon Config*, because
@@ -87,9 +101,23 @@ like Source servers: openHLSW tries Source RCON on the game port. That works onl
 game's own RCON listens there and speaks Source RCON; check the game's server
 documentation.
 
+**Quake RCON** has no login and no end marker: each command is one UDP packet, the server
+prints the output into `print` packets of a few hundred bytes. openHLSW collects them until
+the server has been quiet for a moment (a command that prints nothing, such as
+`set g_gravity 800`, answers nothing) and removes the colour codes (`^1`). Enemy Territory
+and Return to Castle Wolfenstein ignore an RCON packet that comes less than 500 ms after
+the previous one, so openHLSW waits that long between two commands. A wrong password is
+answered with "Bad rconpassword". The Console and Chat (`say`) tabs and **Rcon Status
+Command** work; Get Log, Ban List and Change Level do not, because these servers write
+their log only to a file (`g_log`) and have no `listid` / `maps *`. Tested against an
+ioquake3 server (OpenArena); the protocol of Enemy Territory, ET: Legacy, RTCW, Quake 2,
+QuakeWorld and Jedi Knight is taken from their published source code, that of Call of Duty
+from the B3 admin bot, which uses the same packets for Call of Duty 1–4, World at War and
+Modern Warfare 2 and 3 (not Black Ops).
+
 ## 4. Server log (Console and Chat tabs)
 
-Only for servers with RCON. **Get Log (LAN / Internet)** sends `logaddress_add <your IP> <port>`
+Only for Source and Half-Life 1 servers with RCON. **Get Log (LAN / Internet)** sends `logaddress_add <your IP> <port>`
 and `log on` over RCON; the server then sends its log to openHLSW:
 
 - **Half-Life 1 and Source**: over **UDP** to openHLSW's log port.
@@ -130,7 +158,8 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 
 *Query port tried*: what openHLSW asks when the address has no query port, in this order.
 *Auto detect* "no": choose the game in the list before adding.
-*RCON*: "yes" = Valve game, RCON on the game port; "maybe" = see *RCON* above;
+*RCON*: "yes" = Valve game, RCON on the game port; "yes, Quake RCON" = Quake RCON over
+UDP on the game port; "maybe" = see *RCON* above;
 "no (own query port)" = added as `ip:gameport:queryport`, no RCON in openHLSW.
 
 <!-- games:begin (tools/gen-games-doc.py) -->
@@ -161,14 +190,14 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Black Mesa | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | Brink | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | C&C Renegade | GameSpy 1 | (enter it) | 25300, then game port + 1, + 10, game port | UDP | yes | no |
-| Call of Duty | Quake 3 | 28960 | game port | UDP | yes | no |
-| Call of Duty 2 | Quake 3 | 28960 | game port | UDP | yes | no |
-| Call of Duty 4 | Quake 3 | 28960 | game port | UDP | yes | no |
-| Call of Duty: Modern Warfare 2 | Quake 3 | 28960 | game port | UDP | no, choose it in the list | no |
+| Call of Duty | Quake 3 | 28960 | game port | UDP | yes | yes, Quake RCON |
+| Call of Duty 2 | Quake 3 | 28960 | game port | UDP | yes | yes, Quake RCON |
+| Call of Duty 4 | Quake 3 | 28960 | game port | UDP | yes | yes, Quake RCON |
+| Call of Duty: Modern Warfare 2 | Quake 3 | 28960 | game port | UDP | no, choose it in the list | yes, Quake RCON |
 | Call of Duty: Modern Warfare 3 | Valve A2S | 27015 | game port + 2 | UDP | no, choose it in the list | no (own query port) |
-| Call of Duty: United Offensive | Quake 3 | 28960 | game port | UDP | yes | no |
-| Call of Duty: World at War | Quake 3 | 28960 | game port | UDP | yes | no |
-| Challenge Quake 3 | Quake 3 | (enter it) | game port | UDP | yes | no |
+| Call of Duty: United Offensive | Quake 3 | 28960 | game port | UDP | yes | yes, Quake RCON |
+| Call of Duty: World at War | Quake 3 | 28960 | game port | UDP | yes | yes, Quake RCON |
+| Challenge Quake 3 | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | Citadel: Forged with Fire | Valve A2S | 7777 | game port | UDP | yes | maybe, see RCON |
 | Conan Exiles | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | Contagion | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
@@ -192,8 +221,8 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Devastation | Unreal 2 (fallback GameSpy 1) | (enter it) | game port + 1 (Unreal 2), + 10 / + 1 (GameSpy 1), game port | UDP | yes | no |
 | Doom 3 | Doom 3 | 27666 | game port | UDP | yes | no |
 | Eco | Eco web server | 3000 | game port + 1, game port | TCP (HTTP) | no, choose it in the list | no |
-| Elite Force | Quake 3 | (enter it) | game port | UDP | yes | no |
-| Elite Force II | Quake 3 | (enter it) | game port | UDP | yes | no |
+| Elite Force | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
+| Elite Force II | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | Empyrion - Galactic Survival | Valve A2S | 30000 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | Enemy Territory: Quake Wars | Doom 3 | 27733 | game port, 27733 | UDP | yes | no |
 | F.E.A.R. | GameSpy 2/3 | (enter it) | 27888 | UDP | yes | no |
@@ -216,14 +245,14 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Hurtworld | Valve A2S | 12871 | game port | UDP | yes | maybe, see RCON |
 | Insurgency | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | Insurgency: Sandstorm | Valve A2S | 27102 | game port + 29 | UDP | no, choose it in the list | no (own query port) |
-| ioQuake3 | Quake 3 | 27960 | game port | UDP | yes | no |
-| Jedi Knight 2 | Quake 3 | (enter it) | game port | UDP | yes | no |
-| Jedi Knight 3 | Quake 3 | (enter it) | game port | UDP | yes | no |
+| ioQuake3 | Quake 3 | 27960 | game port | UDP | yes | yes, Quake RCON |
+| Jedi Knight 2 | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
+| Jedi Knight 3 | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | Just Cause 2: Multiplayer | GameSpy 2/3 | 7777 | **enter it**: `ip:gameport:queryport` | UDP | yes | no |
 | Just Cause 3 | Valve A2S | 4200 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | Killing Floor | Unreal 2 (fallback GameSpy 1) | 7707 | game port + 1 (Unreal 2), + 10 / + 1 (GameSpy 1), game port | UDP | yes | no |
 | Killing Floor 2 | Valve A2S | 7777 | game port + 19238 | UDP | no, choose it in the list | no (own query port) |
-| Kingpin: Life of Crime | Quake 1/2 | 31510 | game port | UDP | no, choose it in the list | no |
+| Kingpin: Life of Crime | Quake 1/2 | 31510 | game port | UDP | no, choose it in the list | yes, Quake RCON |
 | Land Of The Dead: Road to Fiddler's Green | Unreal 2 (fallback GameSpy 1) | (enter it) | game port + 1 (Unreal 2), + 10 / + 1 (GameSpy 1), game port | UDP | yes | no |
 | Left 4 Dead | Valve A2S | 27015 | game port | UDP | yes | yes |
 | Left 4 Dead 2 | Valve A2S | 27015 | game port | UDP | yes | yes |
@@ -245,7 +274,7 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Mumble | Mumble ping | 64738 | voice port; user list from the channel viewer on TCP 27800, if the server has one | UDP (+ TCP 27800) | no, choose it in the list | no |
 | Natural Selection 2 | Valve A2S | 27015 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | Neverwinter Nights | GameSpy 2/3 | (enter it) | 5121 | UDP | yes | no |
-| Nexuiz | Quake 3 | (enter it) | game port | UDP | yes | no |
+| Nexuiz | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | No More Room in Hell | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | Open Fortress | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | OpenTTD | OpenTTD | 3979 | game port | UDP | no, choose it in the list | no |
@@ -260,16 +289,16 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Project IGI2: Covert Strike | GameSpy 1 | (enter it) | game port + 1, + 10, game port | UDP | yes | no |
 | Project Reality: BF2 | GameSpy 2/3 | 16567 | 29900 | UDP | yes | no |
 | Project Zomboid | Valve A2S | 16261 | game port | UDP | yes | maybe, see RCON |
-| Q3 Compatible | Quake 3 | (enter it) | game port | UDP | yes | no |
-| Quake 1 | Quake 1/2 | 26000 | game port | UDP | yes | no |
-| Quake 2 | Quake 1/2 | 27910 | game port | UDP | yes | no |
-| Quake 3 Arena | Quake 3 | 27960 | game port | UDP | yes | no |
+| Q3 Compatible | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
+| Quake 1 | Quake 1/2 | 26000 | game port | UDP | yes | yes, Quake RCON |
+| Quake 2 | Quake 1/2 | 27910 | game port | UDP | yes | yes, Quake RCON |
+| Quake 3 Arena | Quake 3 | 27960 | game port | UDP | yes | yes, Quake RCON |
 | Quake 4 | Doom 3 | 28004 | game port | UDP | yes | no |
 | Quake Live | Valve A2S | 27960 | game port | UDP | yes | maybe, see RCON |
 | Red Orchestra 2: Heroes of Stalingrad | Valve A2S | 27015 | game port + 19238 | UDP | no, choose it in the list | no (own query port) |
 | Red Orchestra: Ostfront 41-45 | Unreal 2 (fallback GameSpy 1) | (enter it) | game port + 10, then game port + 1 (Unreal 2), + 10 / + 1 (GameSpy 1), game port | UDP | yes | no |
 | RedM (Red Dead Redemption 2) | CitizenFX | 30120 | game port (UDP getinfo, TCP /players.json) | UDP + TCP (HTTP) | no, choose it in the list | no |
-| Return to Castle Wolfenstein | Quake 3 | (enter it) | game port | UDP | yes | no |
+| Return to Castle Wolfenstein | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | rFactor | Valve A2S | 34297 | game port | UDP | yes | maybe, see RCON |
 | rFactor 2 | Valve A2S | 64297 | game port + 2 | UDP | no, choose it in the list | no (own query port) |
 | Rising Storm 2: Vietnam | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
@@ -283,7 +312,7 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Shockvoice (v0.9.5+) | reachability only | 5150 | game port (TCP connect only) | TCP | yes | no |
 | Sniper Elite PC | GameSpy 2/3 | (enter it) | 6500 | UDP | no, choose it in the list | no |
 | Soldat | All-Seeing Eye | 23073 | game port + 123, game port | UDP | no, choose it in the list | no |
-| Soldier of Fortune 2 | Quake 3 | (enter it) | game port | UDP | yes | no |
+| Soldier of Fortune 2 | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | Space Engineers | Valve A2S | 27016 | game port | UDP | yes | maybe, see RCON |
 | Squad | Valve A2S | 7787 | game port + 19378 | UDP | no, choose it in the list | no (own query port) |
 | Star Wars: Battlefront | GameSpy 2/3 | (enter it) | 3658 | UDP | yes | no |
@@ -301,7 +330,7 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | The Forest | Valve A2S | 27015 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | The Ship | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | Tibia (Open Tibia) | Open Tibia | 7171 | game port | TCP | no, choose it in the list | no |
-| Tremulous | Quake 3 | (enter it) | game port | UDP | yes | no |
+| Tremulous | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | Tribes 2 | Tribes 2 | 28000 | game port | UDP | yes | no |
 | Tribes Vengeance | GameSpy 2/3 | (enter it) | 7778 | UDP | yes | no |
 | Unreal Tournament | GameSpy 1 | 7777 | game port + 1, + 10, game port | UDP | yes | no |
@@ -309,13 +338,13 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Unreal Tournament 2004 | Unreal 2 (fallback GameSpy 1) | 7777 | game port + 1 (Unreal 2), + 10 / + 1 (GameSpy 1), game port | UDP | yes | no |
 | Unreal Tournament 3 | GameSpy 2/3 | 7777 | 7778 | UDP | yes | no |
 | Unturned | Valve A2S | 27015 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
-| Urban Terror | Quake 3 | 27960 | game port | UDP | yes | no |
+| Urban Terror | Quake 3 | 27960 | game port | UDP | yes | yes, Quake RCON |
 | V Rising | Valve A2S | 9876 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | Valheim | Valve A2S | 2456 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | Ventrilo (v2.3.0+) | Ventrilo status | 3784 | game port | UDP | yes | no |
 | Vietcong | GameSpy 1 | (enter it) | game port + 10000, then game port + 1, + 10, game port | UDP | no, choose it in the list | no |
-| Warsow | Quake 3 | 44400 | game port | UDP | yes | no |
-| Wolfenstein - Enemy Territory | Quake 3 | 27960 | game port | UDP | yes | no |
+| Warsow | Quake 3 | 44400 | game port | UDP | yes | yes, Quake RCON |
+| Wolfenstein - Enemy Territory | Quake 3 | 27960 | game port | UDP | yes | yes, Quake RCON |
 | Wolfenstein 2009 | Doom 3 | (enter it) | game port | UDP | yes | no |
 | Wurm Unlimited | Valve A2S | 3724 | game port | UDP | yes | maybe, see RCON |
 <!-- games:end -->

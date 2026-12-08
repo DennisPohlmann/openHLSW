@@ -14,7 +14,7 @@ use openhlsw::a2s::{self, Player, QueryMeta, Rule, ServerInfo};
 use openhlsw::address::ServerAddress;
 use openhlsw::gamespy2;
 use openhlsw::query::{self, Protocol};
-use openhlsw::rcon::{GoldSrcRcon, RconClient, RconError};
+use openhlsw::rcon::{GoldSrcRcon, QuakeRcon, RconClient, RconError, RconKind};
 use openhlsw::serverlog::{self, LogListener, local_ip_towards, public_ip_lookup};
 pub use openhlsw::serverlog::{MappedPort, PortMapper, PortMapping};
 
@@ -437,8 +437,8 @@ pub enum RconRequest {
     Configure {
         address: ServerAddress,
         password: String,
-        /// Half-Life 1 server: UDP RCON instead of TCP.
-        goldsrc: bool,
+        /// Source (TCP), Half-Life 1 or Quake (UDP).
+        kind: RconKind,
     },
     /// Reconnects and authenticates.
     Test,
@@ -479,7 +479,7 @@ impl RconHandle {
                     n,
                     id,
                     target: None,
-                    goldsrc: false,
+                    kind: RconKind::Source,
                     conn: None,
                     rejected: false,
                     last_error: Default::default(),
@@ -506,7 +506,7 @@ struct RconWorker {
     n: Notifier,
     id: ServerId,
     target: Option<(ServerAddress, String)>,
-    goldsrc: bool,
+    kind: RconKind,
     conn: Option<Conn>,
     /// The server refused the password: no more automatic logins with it (servers ban
     /// addresses after a few failed RCON logins) until Test is clicked or the password changes.
@@ -517,6 +517,7 @@ struct RconWorker {
 
 enum Conn {
     Source(RconClient),
+    Quake(QuakeRcon),
     GoldSrc(GoldSrcRcon),
 }
 
@@ -524,6 +525,7 @@ impl Conn {
     fn exec(&mut self, command: &str) -> Result<String, RconError> {
         match self {
             Conn::Source(c) => c.exec(command),
+            Conn::Quake(c) => c.exec(command),
             Conn::GoldSrc(c) => c.exec(command),
         }
     }
@@ -543,16 +545,16 @@ impl RconWorker {
                 RconRequest::Configure {
                     address,
                     password,
-                    goldsrc,
+                    kind,
                 } => {
                     let new = Some((address, password));
-                    if new != self.target || goldsrc != self.goldsrc {
+                    if new != self.target || kind != self.kind {
                         if new != self.target {
                             self.rejected = false;
                         }
                         self.conn = None;
                         self.target = new;
-                        self.goldsrc = goldsrc;
+                        self.kind = kind;
                     }
                 }
                 RconRequest::Disconnect => {
@@ -617,12 +619,17 @@ impl RconWorker {
             return false;
         }
         self.emit(RconEvent::Status(RconStatus::Connecting));
-        let goldsrc = self.goldsrc;
+        let kind = self.kind;
         let result = address
             .resolve()
             .map_err(|e| RconError::Protocol(format!("DNS: {e}")))
             .and_then(|addr| {
-                if goldsrc {
+                if kind == RconKind::Quake {
+                    QuakeRcon::connect(addr, &password, RCON_CONNECT_TIMEOUT).map(|mut c| {
+                        c.set_timeout(RCON_COMMAND_TIMEOUT);
+                        Conn::Quake(c)
+                    })
+                } else if kind == RconKind::GoldSrc {
                     GoldSrcRcon::connect(addr, &password, RCON_CONNECT_TIMEOUT).map(|mut c| {
                         c.set_timeout(RCON_COMMAND_TIMEOUT);
                         Conn::GoldSrc(c)
@@ -650,7 +657,9 @@ impl RconWorker {
             });
         match result {
             Ok(client) => {
-                self.goldsrc = matches!(client, Conn::GoldSrc(_));
+                if let Conn::GoldSrc(_) = client {
+                    self.kind = RconKind::GoldSrc;
+                }
                 self.conn = Some(client);
                 self.emit(RconEvent::Status(RconStatus::Ok));
                 true
@@ -713,6 +722,10 @@ impl RconWorker {
         public_ip: Option<IpAddr>,
         http_path: Option<&str>,
     ) -> Result<SocketAddr, String> {
+        if self.kind == RconKind::Quake {
+            // Quake engines write their log to a file only (g_log), no logaddress.
+            return Err(tr!("This game cannot send its log over the network").into());
+        }
         let (address, _) = self.target.clone().ok_or(tr!("No RCON password set"))?;
         let server = address.resolve().map_err(|e| format!("DNS: {e}"))?;
         let ip = if internet {
@@ -725,7 +738,7 @@ impl RconWorker {
             local_ip_towards(server).map_err(|e| tr!("Could not determine LAN IP: {e}", e = e))?
         };
         let target = SocketAddr::new(ip, port);
-        let cmd = serverlog::logaddress_command(target, http_path, self.goldsrc);
+        let cmd = serverlog::logaddress_command(target, http_path, self.kind == RconKind::GoldSrc);
         for command in [cmd.as_str(), "log on"] {
             let answer = self.exec(command).ok_or(tr!("RCON failed"))?;
             self.emit(RconEvent::Sent {

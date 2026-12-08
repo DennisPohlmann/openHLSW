@@ -707,5 +707,10 @@
  "Downloaded and checked (SHA-256): {file}": "Heruntergeladen und geprüft (SHA-256): {file}",
  "Show in folder": "Im Ordner zeigen",
  "Download failed: {e}": "Download fehlgeschlagen: {e}",
- "Updates come with the package manager (apt / dnf).": "Updates kommen über die Paketverwaltung (apt / dnf)."
+ "Updates come with the package manager (apt / dnf).": "Updates kommen über die Paketverwaltung (apt / dnf).",
+ "This game cannot send its log over the network": "Dieses Spiel kann sein Log nicht über das Netzwerk senden",
+ "Not available for this game: use the Console tab": "Für dieses Spiel nicht verfügbar: nutze den Tab Konsole",
+ "The rconpassword from the server's configuration (server.cfg: set rconpassword \"…\"; Call of Duty, Quake 2 and QuakeWorld: rcon_password). With it you send commands in the Console and Chat tabs. openHLSW only logs in when you click Test in Rcon Config.": "Das rconpassword aus der Konfiguration des Servers (server.cfg: set rconpassword \"…\"; Call of Duty, Quake 2 und QuakeWorld: rcon_password). Damit sendest du Befehle in den Tabs Konsole und Chat. openHLSW meldet sich erst an, wenn du in der Rcon-Konfig auf Testen klickst.",
+ "This game writes its server log only to a file on the server (g_log), so Get Log, Ban List and Change Level are not available; the Console and Chat tabs are.": "Dieses Spiel schreibt sein Server-Log nur in eine Datei auf dem Server (g_log). Deshalb gibt es Log holen, Bannliste und Levelwechsel nicht; die Tabs Konsole und Chat schon.",
+ "yes, Quake RCON over UDP on the game port": "ja, Quake-RCON über UDP auf dem Spielport"
 }

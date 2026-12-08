@@ -1,4 +1,4 @@
-//! RCON clients: Source (TCP) and GoldSrc / Half-Life 1 (UDP).
+//! RCON clients: Source (TCP), GoldSrc / Half-Life 1 (UDP) and the Quake engines (UDP).
 //! <https://developer.valvesoftware.com/wiki/Source_RCON_Protocol>
 //!
 //! Multi-packet responses are collected with the "empty SERVERDATA_RESPONSE_VALUE"
@@ -456,6 +456,175 @@ impl GoldSrcRcon {
     }
 }
 
+/// Which RCON protocol a server speaks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RconKind {
+    /// Source engine RCON over TCP.
+    #[default]
+    Source,
+    /// Half-Life 1 RCON over UDP with a challenge.
+    GoldSrc,
+    /// Quake 2, QuakeWorld, Quake 3 and the games built on them (Enemy Territory,
+    /// ET: Legacy, Return to Castle Wolfenstein, Jedi Knight, Urban Terror, Call of Duty …).
+    Quake,
+}
+
+/// Quake RCON over UDP, the same since Quake 2:
+/// `\xFF\xFF\xFF\xFFrcon "<password>" <command>` to the game port. The server prints the
+/// output into packets `\xFF\xFF\xFF\xFFprint\n<text>` (QuakeWorld: `\xFF\xFF\xFF\xFFn<text>`)
+/// of at most a few hundred bytes each, with no end marker and no answer at all for a
+/// command that prints nothing. Enemy Territory and Return to Castle Wolfenstein ignore an
+/// RCON packet that comes less than 500 ms after the previous one (from anyone), so
+/// commands are spaced and no end-marker command is sent: the answer is complete once the
+/// server has been quiet for a moment. Colour codes (`^1`) are removed from the answer.
+pub struct QuakeRcon {
+    socket: std::net::UdpSocket,
+    password: String,
+    timeout: Duration,
+    last_sent: Option<std::time::Instant>,
+}
+
+/// Gap the servers need between two RCON packets (Enemy Territory, RTCW: 500 ms).
+const QUAKE_SPACING: Duration = Duration::from_millis(550);
+/// Longest wait for the first packet of an answer; commands that print nothing never answer.
+const QUAKE_FIRST_WAIT: Duration = Duration::from_secs(2);
+/// Quiet time after a packet that ends the answer.
+const QUAKE_QUIET: Duration = Duration::from_millis(700);
+
+impl QuakeRcon {
+    /// Opens the socket and checks the password with a harmless command.
+    pub fn connect(addr: SocketAddr, password: &str, timeout: Duration) -> Result<Self, RconError> {
+        let socket = std::net::UdpSocket::bind(if addr.is_ipv4() {
+            "0.0.0.0:0"
+        } else {
+            "[::]:0"
+        })?;
+        socket.connect(addr)?;
+        let mut client = Self {
+            socket,
+            password: password.to_string(),
+            timeout,
+            last_sent: None,
+        };
+        // Every server answers RCON, also a wrong password ("Bad rconpassword."): no answer
+        // means a wrong port or a server that drops our packets.
+        let (_, answered) = client.run("echo openHLSW", timeout)?;
+        if !answered {
+            return Err(RconError::Timeout);
+        }
+        Ok(client)
+    }
+
+    pub fn set_timeout(&mut self, timeout: Duration) {
+        self.timeout = timeout;
+    }
+
+    /// Runs a command and returns its output ("" when the server printed nothing).
+    pub fn exec(&mut self, command: &str) -> Result<String, RconError> {
+        let first_wait = self.timeout.min(QUAKE_FIRST_WAIT);
+        self.run(command, first_wait).map(|(text, _)| text)
+    }
+
+    fn recv(&self, buf: &mut [u8], wait: Duration) -> Result<Option<usize>, RconError> {
+        self.socket
+            .set_read_timeout(Some(wait.max(Duration::from_millis(1))))?;
+        match self.socket.recv(buf) {
+            Ok(n) => {
+                crate::stats::add_received(n + 28);
+                Ok(Some(n))
+            }
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => Ok(None),
+            Err(e) if crate::a2s::is_unreachable(e.kind()) => Err(RconError::Unreachable(e)),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Sends `command`, collects the answer; the flag tells whether anything came back.
+    fn run(&mut self, command: &str, first_wait: Duration) -> Result<(String, bool), RconError> {
+        if command.contains(['\n', '\r', '\0']) {
+            return Err(RconError::Protocol("Command must be one line".into()));
+        }
+        let mut buf = vec![0u8; 65536];
+        let mut output = Vec::new();
+        let mut received = 0usize;
+        let mut answered = false;
+        let mut take = |data: &[u8], output: &mut Vec<u8>| -> Result<(), RconError> {
+            received += data.len();
+            if received > MAX_OUTPUT {
+                return Err(RconError::Protocol("Answer too large".into()));
+            }
+            if let Some(text) = quake_payload(data) {
+                output.extend(text.iter().filter(|&&b| b != 0));
+            }
+            Ok(())
+        };
+        // Late output of the previous command (a slow map change): keep it, it belongs
+        // in the console too.
+        for _ in 0..256 {
+            match self.recv(&mut buf, Duration::ZERO)? {
+                Some(n) => take(&buf[..n], &mut output)?,
+                None => break,
+            }
+        }
+        if let Some(wait) = self
+            .last_sent
+            .and_then(|t| QUAKE_SPACING.checked_sub(t.elapsed()))
+        {
+            std::thread::sleep(wait);
+        }
+        // Quotes would end the password early; the servers compare it as one word.
+        let password = self.password.replace('"', "");
+        let packet = format!("\u{FF}\u{FF}\u{FF}\u{FF}rcon \"{password}\" {command}\n");
+        // Latin-1 like the servers, not UTF-8.
+        let packet: Vec<u8> = packet
+            .chars()
+            .map(|c| u8::try_from(c).unwrap_or(b'?'))
+            .collect();
+        self.socket.send(&packet).map_err(|e| {
+            if crate::a2s::is_unreachable(e.kind()) {
+                RconError::Unreachable(e)
+            } else {
+                e.into()
+            }
+        })?;
+        self.last_sent = Some(std::time::Instant::now());
+        crate::stats::add_sent(packet.len() + 28);
+
+        let mut wait = first_wait;
+        while let Some(n) = self.recv(&mut buf, wait)? {
+            if quake_payload(&buf[..n]).is_some() {
+                answered = true;
+            }
+            take(&buf[..n], &mut output)?;
+            wait = QUAKE_QUIET;
+        }
+        let text: String = crate::a2s::decode_text(&output)
+            .split_inclusive('\n')
+            .map(|l| {
+                let end = l.len() - l.trim_end_matches(['\r', '\n']).len();
+                crate::query::strip_q3_colors(l) + &l[l.len() - end..]
+            })
+            .collect();
+        let head = text.trim_start();
+        if head.starts_with("Bad rconpassword") || head.starts_with("Bad rcon_password") {
+            return Err(RconError::BadPassword);
+        }
+        if head.starts_with("No rconpassword set") {
+            return Err(RconError::Protocol(
+                head.lines().next().unwrap_or(head).into(),
+            ));
+        }
+        Ok((text, answered))
+    }
+}
+
+/// Text of a Quake RCON answer packet: `print\n…` (Quake 2/3) or `n…` (QuakeWorld).
+fn quake_payload(data: &[u8]) -> Option<&[u8]> {
+    let rest = data.strip_prefix(&[0xFF; 4][..])?;
+    rest.strip_prefix(b"print\n")
+        .or_else(|| rest.strip_prefix(b"n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -698,5 +867,90 @@ mod tests {
             .unwrap();
         assert!(matches!(e, RconError::Unreachable(_)), "{e:?}");
         assert_eq!(e.to_string(), "Port unreachable");
+    }
+    /// Fake Quake 3 server: answers every RCON packet with `answer(command)` split into
+    /// packets, and records the commands.
+    fn quake_server(
+        password: String,
+        packets: usize,
+        answer: fn(&str) -> Vec<Vec<u8>>,
+    ) -> (SocketAddr, std::thread::JoinHandle<Vec<String>>) {
+        let server = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let addr = server.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            let mut commands = Vec::new();
+            let mut buf = [0u8; 2048];
+            for _ in 0..packets {
+                let (n, from) = server.recv_from(&mut buf).unwrap();
+                let text = String::from_utf8_lossy(&buf[4..n]).to_string();
+                let rest = text.strip_prefix("rcon ").unwrap().trim_end();
+                let (pass, command) = rest.split_once(' ').unwrap();
+                let reply = if pass.trim_matches('"') == password {
+                    answer(command)
+                } else {
+                    vec![b"\xFF\xFF\xFF\xFFprint\nBad rconpassword.\n".to_vec()]
+                };
+                for r in reply {
+                    server.send_to(&r, from).unwrap();
+                }
+                commands.push(command.to_string());
+            }
+            commands
+        });
+        (addr, handle)
+    }
+
+    #[test]
+    fn quake_collects_all_print_packets() {
+        let pw = test_password();
+        let (addr, server) = quake_server(pw.clone(), 3, |cmd| {
+            if let Some(text) = cmd.strip_prefix("echo ") {
+                vec![[&b"\xFF\xFF\xFF\xFFprint\n"[..], text.as_bytes(), b"\n"].concat()]
+            } else if cmd == "status" {
+                vec![
+                    b"\xFF\xFF\xFF\xFFprint\nmap: ^1oasis\n".to_vec(),
+                    b"\xFF\xFF\xFF\xFFprint\nnum score ping name\n".to_vec(),
+                ]
+            } else {
+                Vec::new() // `set g_gravity 800` prints nothing
+            }
+        });
+        let start = std::time::Instant::now();
+        let mut client = QuakeRcon::connect(addr, &pw, Duration::from_secs(5)).expect("connect");
+        assert_eq!(
+            client.exec("status").unwrap(),
+            "map: oasis\nnum score ping name\n"
+        );
+        assert_eq!(client.exec("set g_gravity 800").unwrap(), "");
+        let commands = server.join().unwrap();
+        assert!(commands[0].starts_with("echo "));
+        assert_eq!(commands[1..], ["status", "set g_gravity 800"]);
+        // Spaced for Enemy Territory's 500 ms limit, and no long wait for a silent command.
+        assert!(start.elapsed() >= QUAKE_SPACING * 2);
+        assert!(start.elapsed() < Duration::from_secs(6));
+    }
+
+    #[test]
+    fn quake_bad_password() {
+        let (addr, server) = quake_server(test_password(), 1, |_| Vec::new());
+        let e = QuakeRcon::connect(addr, "wrong", Duration::from_secs(5))
+            .err()
+            .unwrap();
+        assert!(matches!(e, RconError::BadPassword), "{e:?}");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn quake_payloads() {
+        assert_eq!(
+            quake_payload(b"\xFF\xFF\xFF\xFFprint\nhi"),
+            Some(&b"hi"[..])
+        );
+        assert_eq!(
+            quake_payload(b"\xFF\xFF\xFF\xFFnBad rcon_password.\n"),
+            Some(&b"Bad rcon_password.\n"[..])
+        );
+        assert_eq!(quake_payload(b"\xFF\xFF\xFF\xFFstatusResponse\n"), None);
+        assert_eq!(quake_payload(b"print\nhi"), None);
     }
 }

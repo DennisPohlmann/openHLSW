@@ -28,6 +28,7 @@ use egui_extras::{Column, TableBuilder, TableRow};
 
 use openhlsw::a2s::{Player, QueryMeta, Rule, ServerInfo};
 use openhlsw::address::ServerAddress;
+use openhlsw::rcon::RconKind;
 use openhlsw::rcon_text::{
     BanEntry, StatusPlayer, map_matches, parse_ban_list, parse_map_list, parse_status_players,
     players_from_status, stock_maps,
@@ -348,9 +349,30 @@ impl Server {
             .filter(|g| !matches!(g.protocol, Protocol::A2s | Protocol::GameSpy2))
     }
 
-    /// Source and Half-Life 1 servers have RCON; the other protocols not.
+    /// Source, Half-Life 1 and Quake engine servers have RCON; the other protocols not.
+    /// Medal of Honor is left out: its RCON differs (`0x02` byte) and is not verified.
     fn supports_rcon(&self) -> bool {
-        self.protocol() == Protocol::A2s && !self.info.as_ref().is_some_and(|i| i.gamespy)
+        match self.protocol() {
+            Protocol::A2s => !self.info.as_ref().is_some_and(|i| i.gamespy),
+            Protocol::Quake3 | Protocol::Quake => true,
+            _ => false,
+        }
+    }
+
+    /// Quake engine RCON (UDP, `rcon <password> <command>`): no server log over the
+    /// network, no Source ban list or map list.
+    fn is_quake_rcon(&self) -> bool {
+        matches!(self.protocol(), Protocol::Quake3 | Protocol::Quake)
+    }
+
+    fn rcon_kind(&self) -> RconKind {
+        if self.is_quake_rcon() {
+            RconKind::Quake
+        } else if self.is_goldsrc() {
+            RconKind::GoldSrc
+        } else {
+            RconKind::Source
+        }
     }
 
     fn is_offline(&self) -> bool {
@@ -704,7 +726,7 @@ impl Server {
         self.rcon.send(RconRequest::Configure {
             address,
             password: self.rcon_login.clone(),
-            goldsrc: self.is_goldsrc(),
+            kind: self.rcon_kind(),
         });
     }
 
@@ -1722,6 +1744,8 @@ enum RconSupport {
     No,
     /// Valve A2S on a query port of its own.
     OwnQueryPort,
+    /// Quake engine RCON over UDP on the game port (Quake 2/3, Enemy Territory, Call of Duty …).
+    Quake,
 }
 
 /// Valve's own games (Games.cfg keys): RCON on the game port for sure.
@@ -1733,6 +1757,7 @@ const VALVE_GAMES: &[&str] = &[
 fn rcon_support(game: AddGame) -> RconSupport {
     match game {
         None => RconSupport::Yes,
+        Some(g) if matches!(g.protocol, Protocol::Quake3 | Protocol::Quake) => RconSupport::Quake,
         Some(g) if g.protocol != Protocol::A2s => RconSupport::No,
         Some(g) if g.query_port(1).is_some() => RconSupport::OwnQueryPort,
         Some(g) if VALVE_GAMES.contains(&g.key) => RconSupport::Yes,
@@ -1743,8 +1768,10 @@ fn rcon_support(game: AddGame) -> RconSupport {
 impl NewServerDraft {
     /// RCON fields are shown: Valve A2S on the game port (a typed query port means GameSpy).
     fn rcon(&self) -> bool {
-        matches!(rcon_support(self.game), RconSupport::Yes | RconSupport::Maybe)
-            && self.query_port.trim().is_empty()
+        matches!(
+            rcon_support(self.game),
+            RconSupport::Yes | RconSupport::Maybe | RconSupport::Quake
+        ) && self.query_port.trim().is_empty()
     }
 
     /// The game has no usual query port and the user must enter it (GameSpy 2/3).
@@ -2424,6 +2451,7 @@ impl OpenHlswApp {
         s.rcon_send("status", RconTag::PlayerStatus);
 
         let wants_log = s.rcon_status == RconStatus::Ok
+            && !s.is_quake_rcon()
             && s.log_target.is_none()
             && s.log_requested
                 .is_none_or(|t| t.elapsed() >= Duration::from_secs(60));
@@ -5990,7 +6018,15 @@ impl OpenHlswApp {
                 // GameSpy games (Battlefield 2, Deer Hunter 2005, …) have no RCON that
                 // openHLSW speaks: the tabs stay visible but greyed out, nothing can be typed.
                 let rcon = self.servers[idx].supports_rcon();
+                let quake = self.servers[idx].is_quake_rcon();
                 let resp = ui.add_enabled_ui(rcon, |ui| match self.tab {
+                    // Source's ban list (listid, banid) and map list (maps *) do not exist
+                    // there; Console and Chat do.
+                    Tab::BanList | Tab::ChangeLevel if quake => {
+                        ui.add_enabled_ui(false, |ui| {
+                            ui.label(tr!("Not available for this game: use the Console tab"))
+                        });
+                    }
                     Tab::RconConfig => self.rcon_config_tab(ui, p, idx, actions),
                     Tab::Console | Tab::Chat if self.console_window => {
                         self.console_window_note(ui)
@@ -6017,7 +6053,12 @@ impl OpenHlswApp {
             });
 
             let log_on_map_change = &mut self.settings.log_on_map_change;
+            let network_log = !s.is_quake_rcon();
             group_box(ui, p, tr!("Receive Server Log"), 120.0, |ui| {
+                if !network_log {
+                    // Quake engines write their log only to a file (g_log).
+                    ui.disable();
+                }
                 let active = s.log_target.is_some();
                 if ui
                     .add(Button::new(tr!("Get Log (Internet)")).min_size(egui::vec2(110.0, 18.0)))
@@ -12041,11 +12082,23 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
 
     heading(ui, tr!("3. RCON (remote console)"));
     if d.rcon() {
+        let quake = rcon_support(d.game) == RconSupport::Quake;
         let hide = d.hide_password;
         row(ui, tr!("Rcon password:"), Some(false), &mut |ui| {
             password_field(ui, &mut d.rcon_password, hide, FORM_FIELD).with_edit_menu();
         });
-        note(ui, tr!("The rcon_password from the server's configuration (server.cfg). With it you send commands, kick and ban players and see the server log. openHLSW only logs in when you click Test in Rcon Config: servers ban addresses after a few failed logins."));
+        note(
+            ui,
+            if quake {
+                tr!(
+                    "The rconpassword from the server's configuration (server.cfg: set rconpassword \"…\"; Call of Duty, Quake 2 and QuakeWorld: rcon_password). With it you send commands in the Console and Chat tabs. openHLSW only logs in when you click Test in Rcon Config."
+                )
+            } else {
+                tr!(
+                    "The rcon_password from the server's configuration (server.cfg). With it you send commands, kick and ban players and see the server log. openHLSW only logs in when you click Test in Rcon Config: servers ban addresses after a few failed logins."
+                )
+            },
+        );
         if rcon_support(d.game) == RconSupport::Maybe {
             note(ui, tr!("This game answers like a Source server: openHLSW tries Source RCON on the game port. Whether that works depends on the game's server."));
         }
@@ -12069,7 +12122,11 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
                 });
             });
         });
-        let log = if d.game.is_some_and(|g| g.key == "CS2") {
+        let log = if quake {
+            tr!(
+                "This game writes its server log only to a file on the server (g_log), so Get Log, Ban List and Change Level are not available; the Console and Chat tabs are."
+            )
+        } else if d.game.is_some_and(|g| g.key == "CS2") {
             tr!("Server log (Console and Chat tabs): Counter-Strike 2 sends it over HTTP to openHLSW. Set a fixed port under Settings → Connections and allow it for UDP and TCP in your firewall.")
         } else {
             tr!("Server log (Console and Chat tabs): the server sends it over UDP to openHLSW. Set a fixed port under Settings → Connections and allow it in your firewall.")
@@ -12270,6 +12327,7 @@ fn game_facts(ui: &mut Ui, game: AddGame) {
             let rcon = match rcon_support(game) {
                 RconSupport::Yes => tr!("yes, on the game port"),
                 RconSupport::Maybe => tr!("maybe (Source RCON on the game port)"),
+                RconSupport::Quake => tr!("yes, Quake RCON over UDP on the game port"),
                 RconSupport::No | RconSupport::OwnQueryPort => tr!("no"),
             };
             egui::Grid::new("game_facts")
