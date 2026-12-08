@@ -11,15 +11,20 @@ pub struct BanEntry {
     pub duration: String,
 }
 
-/// `listid` / `listip` output: "1 STEAM_1:0:123 : permanent" / "2 1.2.3.4 : 30.000 min".
+/// `listid` / `listip` output: "1 STEAM_1:0:123 : permanent" / "2 1.2.3.4 : 30.000 min",
+/// current HLDS builds without the index: "203.  0.113. 17 : permanent".
 pub fn parse_ban_list(text: &str, is_ip: bool) -> Vec<BanEntry> {
     text.lines()
         .filter_map(|line| {
             let (left, duration) = line.trim().split_once(" : ")?;
-            let (index, rest) = left.trim().split_once(char::is_whitespace)?;
-            index.parse::<u32>().ok()?;
+            let left = left.trim();
+            // Older HLDS builds put an index in front, current ones do not.
+            let rest = match left.split_once(char::is_whitespace) {
+                Some((index, rest)) if index.parse::<u32>().is_ok() => rest,
+                _ => left,
+            };
             // HLDS pads each octet of an IP to three characters ("193. 24.211.152"), so the
-            // address may contain spaces: join everything between the index and " : ".
+            // address may contain spaces: join everything before " : ".
             let ident: String = rest.split_whitespace().collect();
             if ident.is_empty() {
                 return None;

@@ -13943,6 +13943,14 @@ mod tests {
         assert_eq!(ips.len(), 2);
         assert_eq!(ips[0].ident, "203.0.113.52");
         assert_eq!(ips[1].ident, "10.0.0.1");
+        // Current HLDS builds leave out the index.
+        let ips = parse_ban_list(
+            "IP filter list: 1 entries\n203.  0.113. 17 : permanent\n",
+            true,
+        );
+        assert_eq!(ips.len(), 1);
+        assert_eq!(ips[0].ident, "203.0.113.17");
+        assert_eq!(ips[0].duration, "permanent");
         let maps = parse_map_list(
             "Dir:  maps/*.bsp\nPENDING:   (fs) de_dust2.bsp\nPENDING:   (fs) cs_office.bsp\n",
         );
