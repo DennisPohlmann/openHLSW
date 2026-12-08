@@ -49,7 +49,9 @@ Ready-made packages are on the [releases page](https://github.com/DennisPohlmann
   file (`/etc/apt/sources.list.d/openhlsw.list` or `/etc/yum.repos.d/openhlsw.repo`) and
   the public signing key, so after installing one downloaded package `sudo apt update &&
   sudo apt upgrade` or `sudo dnf upgrade` keep openHLSW current. Packages up to v0.11.0
-  do not; install a newer one once or set the repository up by hand.
+  do not; install a newer one once or set the repository up by hand. On riscv64 the `.rpm`
+  works from v0.13.1 on: the ones before carried the architecture `riscv64gc`, which dnf
+  does not install, and are not in `rpm/riscv64/` of the repository.
 
   To install straight from the repository, without downloading a package first, add the
   key and the repository file by hand. Both go to the same paths the packages use, so a
