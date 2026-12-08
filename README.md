@@ -187,6 +187,16 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   `rcon <password> ...`, anything containing "password", "passwd" or "token") stay in the
   history of the running session only and are never saved.
 
+Rcon Config, Console, Chat and Change Level, connected to a local test server:
+
+![Rcon Config tab: RCON password, server log and Auto Update Status](docs/feature-rcon-config.png)
+
+![Console tab with the answer to status](docs/feature-console.png)
+
+![Chat tab with messages sent with rcon say](docs/feature-chat.png)
+
+![Change Level tab with the maps of the server](docs/feature-changelevel.png)
+
 **More**
 - Connect with player name, start parameters per game and server, password prompt and
   waiting for a free slot.
