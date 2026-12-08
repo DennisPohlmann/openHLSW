@@ -156,10 +156,12 @@ jobs:
           cargo deb --no-build --no-strip --target ${{ matrix.target }} --output dist/
           cargo deb --no-build --no-strip --target ${{ matrix.target }} --variant headless --output dist/
 
+      # --arch: without it the RPM arch is taken from the target triple, riscv64gc instead of
+      # riscv64, which dnf does not install and the package repository files under rpm/riscv64gc.
       - name: Package .rpm
         run: |
-          cargo generate-rpm --target ${{ matrix.target }} --output dist/
-          cargo generate-rpm --target ${{ matrix.target }} --variant headless --output dist/
+          cargo generate-rpm --target ${{ matrix.target }} --arch ${{ matrix.arch }} --output dist/
+          cargo generate-rpm --target ${{ matrix.target }} --arch ${{ matrix.arch }} --variant headless --output dist/
 
       - run: ls -l dist
       - uses: actions/upload-artifact@v7
