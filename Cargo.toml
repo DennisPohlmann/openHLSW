@@ -55,8 +55,9 @@ section = "games"
 priority = "optional"
 extended-description = """\
 openHLSW is a free remake of HLSW: a game server browser and RCON admin tool for \
-Source (SRCDS, CS2) and Half-Life 1 (HLDS) servers that also queries GameSpy, Quake, \
-Unreal, Minecraft, TeamSpeak and many other game and voice servers."""
+Source (SRCDS, CS2), Half-Life 1 (HLDS) and Quake engine servers (Enemy Territory, \
+Call of Duty, Quake 2 / 3 ...) that also queries GameSpy, Unreal, Minecraft, TeamSpeak \
+and many other game and voice servers."""
 # Cross builds cannot run dpkg-shlibdeps; X11 / Wayland / GL are loaded at runtime,
 # Fontconfig is linked (Wayland title bar).
 depends = "libc6, libgl1, libxkbcommon0, libx11-6 | libwayland-client0, libfontconfig1"

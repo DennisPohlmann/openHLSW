@@ -201,6 +201,9 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   position, size and maximized or not ("Restore" gives the normal size and place you last
   chose; a window on a monitor that is gone is centered on the main one). Maximized and
   normal window each remember their own panel layout, saved right after you drag a border.
+- Dialogs (questions such as "Delete ...?" or "Change level?") are modal like HLSW's: while
+  one is open, the window it came from takes no clicks, and clicking that window brings the
+  dialog back in front (Windows, macOS, X11; on Wayland the dialog asks for attention instead).
 - Settings like HLSW: My Games, Startup, Connecting, Rcon, Connections, Plugins (empty,
   HLSW plugins are not supported), Sounds, Misc; plus MCP for AI clients (off by default,
   see below).
@@ -258,7 +261,8 @@ services are gone), Metamod plugin management.
   other games choose the game in the game list next to the address field before adding: its
   usual port and query port are filled in. **New server...** (Ctrl+N) does the same step
   by step and says for the chosen game which ports, RCON and server log it has. After adding or deleting a server the list goes
-  back to "Auto detect". These servers have no RCON; Battlefield 2 / 2142 are joined
+  back to "Auto detect". These servers have no RCON, except the Quake engine games (see
+  **RCON** above); Battlefield 2 / 2142 are joined
   directly on Connect. Ports, query ports, RCON and server log of every game:
   [docs/games.md](docs/games.md) (also **? → Game servers: ports and RCON** and the **?**
   button next to **Add**).
