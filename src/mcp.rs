@@ -385,7 +385,7 @@ mod tests {
 
     fn ctx() -> Ctx {
         Ctx {
-            token: "0123456789abcdef0123456789abcdef".into(),
+            token: "test-token-not-a-secret".into(),
             port: 48700,
             backend: Arc::new(Echo),
             stop: Arc::new(AtomicBool::new(false)),
@@ -406,7 +406,7 @@ mod tests {
     }
 
     const OK: &str =
-        "Host: 127.0.0.1:48700\r\nAuthorization: Bearer 0123456789abcdef0123456789abcdef\r\n";
+        "Host: 127.0.0.1:48700\r\nAuthorization: Bearer test-token-not-a-secret\r\n";
 
     #[test]
     fn answers_initialize_and_tools() {
@@ -443,7 +443,7 @@ mod tests {
                 .starts_with("HTTP/1.1 401")
         );
         // DNS rebinding: foreign Host or Origin.
-        let token = "Authorization: Bearer 0123456789abcdef0123456789abcdef\r\n";
+        let token = "Authorization: Bearer test-token-not-a-secret\r\n";
         assert!(
             post(&format!("Host: evil.example:48700\r\n{token}"), body).starts_with("HTTP/1.1 403")
         );
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn serves_over_tcp() {
-        let token = "0123456789abcdef0123456789abcdef".to_string();
+        let token = "test-token-not-a-secret".to_string();
         let server = start(0, token.clone(), Arc::new(Echo)).unwrap();
         let port = server.addr().port();
         let mut s = TcpStream::connect(server.addr()).unwrap();
