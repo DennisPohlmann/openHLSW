@@ -2045,6 +2045,9 @@ impl OpenHlswApp {
             config.settings.appearance = crate::settings::APPEARANCE;
         }
         theme::install_fonts(&cc.egui_ctx, &config.settings.font);
+        // Characters none of those fonts have: look for an installed font that has them.
+        cc.egui_ctx
+            .add_font_provider(std::sync::Arc::new(theme::SystemFontFallback));
         // The font list of Settings → Misc.
         theme::scan_fonts_in_background();
         theme::apply(&cc.egui_ctx, config.settings.theme);

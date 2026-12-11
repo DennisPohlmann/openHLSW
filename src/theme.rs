@@ -654,7 +654,87 @@ static SYSTEM_FONTS: std::sync::OnceLock<Vec<SystemFont>> = std::sync::OnceLock:
 pub fn scan_fonts_in_background() {
     std::thread::spawn(|| {
         scanned_fonts();
+        coverage();
     });
+}
+
+/// Which characters an installed font has: (font, sorted code point ranges, number of
+/// characters).
+type Coverage = (&'static SystemFont, Vec<(u32, u32)>, u32);
+
+/// Built in the background after the font list.
+static COVERAGE: std::sync::OnceLock<Vec<Coverage>> = std::sync::OnceLock::new();
+
+fn coverage() -> &'static [Coverage] {
+    use skrifa::MetadataProvider as _;
+    COVERAGE.get_or_init(|| {
+        scanned_fonts()
+            .iter()
+            .filter_map(|f| {
+                let bytes = std::fs::read(&f.path).ok()?;
+                let font = skrifa::FontRef::from_index(&bytes, f.index).ok()?;
+                let ranges = code_point_ranges(font.charmap().mappings().map(|(c, _)| c));
+                let count = ranges.iter().map(|(a, b)| b - a + 1).sum();
+                Some((f, ranges, count))
+            })
+            .collect()
+    })
+}
+
+/// Merges code points in ascending order into inclusive ranges.
+fn code_point_ranges(points: impl Iterator<Item = u32>) -> Vec<(u32, u32)> {
+    let mut ranges: Vec<(u32, u32)> = Vec::new();
+    for c in points {
+        match ranges.last_mut() {
+            Some((_, end)) if c <= *end + 1 => *end = (*end).max(c),
+            _ => ranges.push((c, c)),
+        }
+    }
+    ranges
+}
+
+/// Finds an installed font for characters that neither the interface font nor the fixed
+/// fallbacks of [`install_fonts`] have (e.g. Yi syllables in a player name), the way browsers do.
+/// Of the fonts with the character, the one with the most characters wins (a broad Unicode
+/// font rather than a decorative one).
+pub struct SystemFontFallback;
+
+impl egui::FontProvider for SystemFontFallback {
+    fn font_for(&self, request: &egui::FallbackRequest<'_>) -> Option<egui::FontInsert> {
+        let c = u32::from(request.cluster.chars().next()?);
+        // Waits for the background scan: egui asks only once per character, so a `None`
+        // while the scan still runs would leave the character a box for good.
+        let (font, _, _) = coverage()
+            .iter()
+            .filter(|(_, ranges, _)| {
+                ranges
+                    .binary_search_by(|&(a, b)| {
+                        if b < c {
+                            std::cmp::Ordering::Less
+                        } else if a > c {
+                            std::cmp::Ordering::Greater
+                        } else {
+                            std::cmp::Ordering::Equal
+                        }
+                    })
+                    .is_ok()
+            })
+            .max_by_key(|(_, _, count)| *count)?;
+        let mut data = FontData::from_owned(std::fs::read(&font.path).ok()?);
+        data.index = font.index;
+        let families = [FontFamily::Proportional, FontFamily::Monospace, bold()]
+            .into_iter()
+            .map(|family| egui::epaint::text::InsertFontFamily {
+                family,
+                priority: egui::epaint::text::FontPriority::Lowest,
+            })
+            .collect();
+        Some(egui::FontInsert {
+            name: format!("system:{}:{}", font.path.display(), font.index),
+            data: crisp(data),
+            families,
+        })
+    }
 }
 
 /// The installed fonts, `None` while they are still being looked up.
@@ -1095,6 +1175,15 @@ pub fn bold() -> FontFamily {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn code_points_merge_into_ranges() {
+        let points = [0x41, 0x42, 0x43, 0x61, 0xA000, 0xA001, 0xA48C];
+        assert_eq!(
+            code_point_ranges(points.into_iter()),
+            vec![(0x41, 0x43), (0x61, 0x61), (0xA000, 0xA001), (0xA48C, 0xA48C)]
+        );
+    }
 
     #[test]
     fn small_text_sizes_load_unchanged() {

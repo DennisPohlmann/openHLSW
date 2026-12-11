@@ -133,6 +133,8 @@ fn main() -> eframe::Result {
         viewport,
         centered: pos.is_none(),
         persist_window: false,
+        // openHLSW brings its own (theme::SystemFontFallback; eframe's needs a second Fontconfig).
+        system_font_fallback: false,
         ..Default::default()
     };
     eframe::run_native(

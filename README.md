@@ -224,7 +224,8 @@ Rcon Config, Console, Chat, Ban List and Change Level, connected to a local test
 - Sharp text: ClearType-like sub-pixel text on Windows, Linux and macOS (automatically off
   on high-resolution screens), any installed font (shown in its own look), text size 10–16 px
   (12 px by default).
-  openHLSW brings no fonts of its own.
+  openHLSW brings no fonts of its own. Characters the chosen font lacks (e.g. Chinese, Yi or
+  symbols in player and server names) are drawn with an installed font that has them.
 - Typing in an open dropdown jumps to the matching entry ("de" → Deutsch).
 
 **Console tool `openhlsw-tui`** (in every package, next to `openhlsw`)
