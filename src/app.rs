@@ -4794,6 +4794,8 @@ impl eframe::App for OpenHlswApp {
 
     /// Also runs while the main window is hidden or covered (no `ui` then).
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        crate::win_focus::restore_keyboard_focus();
         self.process_events();
         self.tick(ctx);
     }

@@ -432,6 +432,7 @@ src/
   geo.rs, trace.rs, stats.rs                 location, Trace Route, traffic counters
   i18n.rs, config.rs                         languages, settings file
   win_icon.rs                                program icon, flash-free start maximized (Windows)
+  win_focus.rs                               keyboard focus back to the window (Windows)
   server_io.rs                               server list export / import (JSON, CSV, text)
   bin/openhlsw-cli.rs                        command line tool
   bin/openhlsw-tui/                          console tool (htop-like terminal UI, ratatui)

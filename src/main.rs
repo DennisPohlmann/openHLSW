@@ -35,6 +35,8 @@ mod trace;
 mod typeahead;
 mod update;
 #[cfg(windows)]
+mod win_focus;
+#[cfg(windows)]
 mod win_icon;
 mod worker;
 
