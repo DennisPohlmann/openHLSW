@@ -87,7 +87,13 @@ fn place_window(window: &winit::window::Window, view: &settings::ViewOptions) {
         }
     }
     if MAXIMIZE_AFTER_PLACING && view.window_maximized {
+        // Windows: winit shows the hidden window to maximize it and hides it again, so the
+        // window opened, closed and opened again at the start.
+        #[cfg(windows)]
+        win_icon::cloak(window, true);
         window.set_maximized(true);
+        #[cfg(windows)]
+        win_icon::cloak(window, false);
     }
 }
 

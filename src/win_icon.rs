@@ -1,5 +1,6 @@
 //! Windows only: puts the program icon (embedded in the .exe by build.rs) on the main
 //! window and its window class, so the taskbar, Alt+Tab and the title bar all show it.
+//! Also cloaks the main window while it is maximized at the start (see [`cloak`]).
 //!
 //! winit only sets the small window icon and leaves the class icon empty; eframe's own
 //! attempt to set the big icon can silently fail, and the taskbar then falls back to the
@@ -33,6 +34,13 @@ unsafe extern "system" {
     fn SetClassLongW(hwnd: isize, index: i32, value: i32) -> u32;
 }
 
+#[link(name = "dwmapi")]
+unsafe extern "system" {
+    fn DwmSetWindowAttribute(hwnd: isize, attribute: u32, value: *const i32, size: u32) -> i32;
+}
+
+const DWMWA_CLOAK: u32 = 13;
+
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetModuleHandleW(name: *const u16) -> isize;
@@ -64,15 +72,26 @@ fn set_class_icon(hwnd: isize, index: i32, icon: isize) {
     }
 }
 
+fn hwnd(window: &impl HasWindowHandle) -> Option<isize> {
+    match window.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Win32(win32) => Some(win32.hwnd.get()),
+        _ => None,
+    }
+}
+
+/// Takes the window off the screen (`true`) without changing its state, or puts it back.
+/// Maximizing the still hidden main window shows it, and winit hides it again right away:
+/// cloaked, that does not flash on the screen.
+pub fn cloak(window: &impl HasWindowHandle, on: bool) {
+    let Some(hwnd) = hwnd(window) else { return };
+    let value = i32::from(on);
+    // SAFETY: hwnd is our own live window; value is a BOOL that outlives the call.
+    unsafe { DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &value, 4) };
+}
+
 /// Applies the program icon to the window behind `window`.
 pub fn apply(window: &impl HasWindowHandle) {
-    let Ok(handle) = window.window_handle() else {
-        return;
-    };
-    let RawWindowHandle::Win32(win32) = handle.as_raw() else {
-        return;
-    };
-    let hwnd = win32.hwnd.get();
+    let Some(hwnd) = hwnd(window) else { return };
 
     // SAFETY: GetSystemMetrics has no side effects.
     let (big_w, big_h, small_w, small_h) = unsafe {

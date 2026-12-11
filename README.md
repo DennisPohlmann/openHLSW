@@ -431,7 +431,7 @@ src/
   update.rs                                  update check (latest GitHub release), Download now
   geo.rs, trace.rs, stats.rs                 location, Trace Route, traffic counters
   i18n.rs, config.rs                         languages, settings file
-  win_icon.rs                                program icon on the window (Windows)
+  win_icon.rs                                program icon, flash-free start maximized (Windows)
   server_io.rs                               server list export / import (JSON, CSV, text)
   bin/openhlsw-cli.rs                        command line tool
   bin/openhlsw-tui/                          console tool (htop-like terminal UI, ratatui)
