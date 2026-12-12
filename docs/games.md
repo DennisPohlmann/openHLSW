@@ -129,9 +129,9 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 
 - Set a fixed port: *Settings → Connections → Fixed UDP port* (e.g. 27500).
 - Allow it in the local firewall, e.g. `sudo ufw allow 27500/udp` (CS2: also `27500/tcp`).
-- Over the Internet: openHLSW forwards the port with UPnP if the router allows it;
-  otherwise forward UDP (CS2: UDP and TCP) by hand. Behind CGNAT / DS-Lite no forwarding
-  helps.
+- Over the Internet: openHLSW forwards the port with UPnP if the router (the default
+  gateway of this computer) allows it; otherwise forward UDP (CS2: UDP and TCP) by hand.
+  Behind CGNAT / DS-Lite no forwarding helps.
 - If no log line arrives within 15 s, openHLSW says what is missing.
 
 ## 5. Notes per protocol

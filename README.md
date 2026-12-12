@@ -310,12 +310,14 @@ services are gone), Metamod plugin management.
   so in the console and the status bar, with the router forwarding state and, when it finds
   ufw or firewalld on, the command that opens the port (no root needed for the check).
   openHLSW does that by itself with UPnP while it receives logs (and removes the forwarding
-  on exit); it can be switched off in Settings → Connections. It needs UPnP enabled in the
-  router (FRITZ!Box: "Permit independent port sharing") and a public IPv4 address – with
-  CGNAT / DS-Lite no forwarding helps. Without UPnP, forward the port by hand. A firewall
-  on this computer must let the port in too, e.g. `sudo ufw allow 27500/udp` (Linux with
-  ufw) or `sudo firewall-cmd --add-port=27500/udp --permanent` (firewalld). The console
-  tool `openhlsw-tui` does the same (Rcon Config → Get Log) with the GUI's settings for the
+  on exit); it can be switched off in Settings → Connections. It talks UPnP only with the
+  default gateway of this computer; where it cannot find the gateway, UPnP is not used and
+  Settings says so. It needs UPnP enabled in the router (FRITZ!Box: "Permit independent
+  port sharing") and a public IPv4 address – with CGNAT / DS-Lite no forwarding helps.
+  Without UPnP, forward the port by hand. A firewall on this computer must let the port in
+  too, e.g. `sudo ufw allow 27500/udp` (Linux with ufw) or
+  `sudo firewall-cmd --add-port=27500/udp --permanent` (firewalld). The console tool
+  `openhlsw-tui` does the same (Rcon Config → Get Log) with the GUI's settings for the
   port, UPnP and the public IP.
 - **Counter-Strike 2 log**: CS2 sends its log only over HTTP. For a CS2 server Get Log sends
   `logaddress_add_http "http://<your IP>:<port>/log/<secret>/<n>"` and `log on`; openHLSW
