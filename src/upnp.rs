@@ -127,7 +127,7 @@ pub fn discover(timeout: Duration) -> Result<Gateway, Error> {
             }
             Err(e) => return Err(e.into()),
         };
-        if !is_local(from.ip()) {
+        if !trusted_responder(from.ip(), &gateways) {
             continue;
         }
         let Some(location) = ssdp_location(&String::from_utf8_lossy(&buf[..len])) else {
@@ -356,6 +356,12 @@ fn is_local(ip: IpAddr) -> bool {
     }
 }
 
+/// Where the default gateway is known, only it is taken as the router: any other host on
+/// the LAN could answer first and report an external IP of its choice (the log target).
+fn trusted_responder(ip: IpAddr, gateways: &[Ipv4Addr]) -> bool {
+    is_local(ip) && (gateways.is_empty() || matches!(ip, IpAddr::V4(v4) if gateways.contains(&v4)))
+}
+
 /// The `LOCATION` header of an SSDP answer.
 fn ssdp_location(response: &str) -> Option<String> {
     let mut lines = response.lines();
@@ -535,6 +541,16 @@ fn dechunk(mut body: &str) -> String {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn only_the_default_gateway_answers_for_the_router() {
+        let gw = [Ipv4Addr::new(192, 168, 1, 1)];
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        assert!(trusted_responder(ip("192.168.1.1"), &gw));
+        assert!(!trusted_responder(ip("192.168.1.66"), &gw));
+        assert!(trusted_responder(ip("192.168.1.66"), &[])); // gateway unknown
+        assert!(!trusted_responder(ip("203.0.113.10"), &[]));
+    }
 
     const DESCRIPTION: &str = r#"<?xml version="1.0"?>
 <root xmlns="urn:schemas-upnp-org:device-1-0">
