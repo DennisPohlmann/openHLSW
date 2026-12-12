@@ -268,6 +268,14 @@ impl Imported {
                                 f.clear(&mut s);
                             }
                         }
+                        // Parameters from a file must not put the RCON password the user saved
+                        // (or enters later) into game arguments chosen by someone else. Checked
+                        // without quotes, as Connect splits the parameters.
+                        if s.params.replace('"', "").contains("<RCONPASSWORD>")
+                            && !Field::RconPassword.present(&s)
+                        {
+                            Field::Params.clear(&mut s);
+                        }
                         s
                     })
                     .collect();
@@ -578,11 +586,6 @@ fn update_saved(old: &mut SavedServer, new: &SavedServer) {
             match f {
                 Field::Game => old.game.clone_from(&new.game),
                 Field::Comment => old.comment.clone_from(&new.comment),
-                // Parameters from a file must not put the RCON password the user saved
-                // into game arguments chosen by someone else.
-                Field::Params
-                    if new.params.contains("<RCONPASSWORD>")
-                        && !Field::RconPassword.present(new) => {}
                 Field::Params => old.params.clone_from(&new.params),
                 Field::RconPassword => old.rcon_password.clone_from(&new.rcon_password),
                 Field::HideRconPassword => old.hide_rcon_password = new.hide_rcon_password,
@@ -760,15 +763,21 @@ mod tests {
 
     #[test]
     fn imported_params_do_not_get_the_saved_rcon_password() {
-        let mut old = server("192.0.2.1:27015");
-        let mut new = server("192.0.2.1:27015");
-        new.rcon_password = None;
-        new.params = "+exec <RCONPASSWORD>".into();
-        update_saved(&mut old, &new);
-        assert!(!old.params.contains("<RCONPASSWORD>"));
-        new.rcon_password = Some("theirs".into());
-        update_saved(&mut old, &new);
-        assert_eq!(old.params, "+exec <RCONPASSWORD>");
+        let params = |p: &str, fields: &[Field]| {
+            let mut s = server("192.0.2.1:27015");
+            s.params = p.into();
+            let imported = Imported {
+                lists: vec![(None, vec![s])],
+                ..import("192.0.2.1:27015\n", false).unwrap()
+            };
+            imported.filtered(fields)[0].1[0].params.clone()
+        };
+        let no_password = [Field::Params, Field::Comment];
+        for p in ["+exec <RCONPASSWORD>", "+name <RCON\"\"PASSWORD>"] {
+            assert_eq!(params(p, &no_password), "", "{p}");
+            assert_eq!(params(p, &Field::ALL), p, "{p}");
+        }
+        assert_eq!(params("+name <PASSWORD>", &no_password), "+name <PASSWORD>");
     }
 
     #[test]
