@@ -4,7 +4,7 @@
 //! `WANPPPConnection`) service, which then takes the SOAP actions `AddPortMapping`,
 //! `DeletePortMapping` and `GetExternalIPAddress` over plain HTTP.
 //!
-//! Only answers from the local network are used, and the description and control URLs
+//! Only answers from the default gateway of this computer are used, and the description and control URLs
 //! must point to the device that answered the search.
 
 use std::fmt;
@@ -37,6 +37,8 @@ pub enum Error {
     Io(io::Error),
     /// No UPnP router answered (UPnP off in the router or not supported).
     NotFound,
+    /// The default gateway of this computer is not known, so no answer can be trusted.
+    NoGateway,
     /// The router refused the action (UPnP error code and description).
     Upnp {
         code: u16,
@@ -58,6 +60,9 @@ impl fmt::Display for Error {
         match self {
             Error::Io(e) => e.fmt(f),
             Error::NotFound => f.write_str("no UPnP router found"),
+            Error::NoGateway => f.write_str(
+                "default gateway of this computer not found, UPnP is not used: forward the port by hand",
+            ),
             Error::Upnp { code, description } => write!(f, "UPnP error {code} {description}"),
             Error::Protocol(msg) => f.write_str(msg),
         }
@@ -86,6 +91,9 @@ pub fn discover(timeout: Duration) -> Result<Gateway, Error> {
     // Also ask the default gateway directly: a host firewall (ufw, firewalld) drops the
     // unicast answer to a multicast search, but lets the answer to a unicast one through.
     let gateways = default_gateways();
+    if gateways.is_empty() {
+        return Err(Error::NoGateway);
+    }
     let targets = std::iter::once(SSDP_ADDR).chain(
         gateways
             .iter()
@@ -314,15 +322,68 @@ impl Gateway {
     }
 }
 
-/// IPv4 default gateways of this computer (Linux: `/proc/net/route`; elsewhere none, the
-/// multicast search alone is used).
+/// IPv4 default gateways of this computer (Linux: `/proc/net/route`, Windows:
+/// `route print`, macOS and FreeBSD: `route -n get default`). Empty if unknown.
 fn default_gateways() -> Vec<Ipv4Addr> {
-    std::fs::read_to_string("/proc/net/route")
-        .map(|table| parse_route_table(&table))
-        .unwrap_or_default()
+    #[cfg(target_os = "linux")]
+    let gateways = std::fs::read_to_string("/proc/net/route").map(|t| parse_route_table(&t));
+    #[cfg(windows)]
+    let gateways =
+        route_output("route", &["print", "-4", "0.0.0.0"]).map(|t| parse_route_print(&t));
+    #[cfg(not(any(target_os = "linux", windows)))]
+    let gateways =
+        route_output("/sbin/route", &["-n", "get", "default"]).map(|t| parse_route_get(&t));
+    gateways.unwrap_or_default()
+}
+
+/// Output of the system's `route` tool, run directly (no shell, no console window).
+#[cfg(not(target_os = "linux"))]
+fn route_output(program: &str, args: &[&str]) -> io::Result<String> {
+    let mut cmd = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let out = cmd.args(args).stdin(std::process::Stdio::null()).output()?;
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Gateways of the default routes in Windows' `route print` (`0.0.0.0 0.0.0.0 <gateway> …`;
+/// only the numbers are read, the headings are translated).
+#[cfg(any(windows, test))]
+fn parse_route_print(text: &str) -> Vec<Ipv4Addr> {
+    let mut gateways = Vec::new();
+    for line in text.lines() {
+        if let ["0.0.0.0", "0.0.0.0", gw, ..] = line.split_whitespace().collect::<Vec<_>>()[..]
+            && let Ok(ip) = gw.parse::<Ipv4Addr>()
+            && is_local(IpAddr::V4(ip))
+            && !gateways.contains(&ip)
+        {
+            gateways.push(ip);
+        }
+    }
+    gateways
+}
+
+/// The gateway in the BSD `route -n get default` answer (`gateway: 192.0.2.1`).
+#[cfg(any(not(any(target_os = "linux", windows)), test))]
+fn parse_route_get(text: &str) -> Vec<Ipv4Addr> {
+    text.lines()
+        .filter_map(|l| {
+            l.trim()
+                .strip_prefix("gateway:")?
+                .trim()
+                .parse::<Ipv4Addr>()
+                .ok()
+        })
+        .filter(|ip| is_local(IpAddr::V4(*ip)))
+        .take(1)
+        .collect()
 }
 
 /// Gateways of the default routes in a `/proc/net/route` table (hex, little endian).
+#[cfg(any(target_os = "linux", test))]
 fn parse_route_table(table: &str) -> Vec<Ipv4Addr> {
     let mut gateways = Vec::new();
     for line in table.lines().skip(1) {
@@ -356,10 +417,10 @@ fn is_local(ip: IpAddr) -> bool {
     }
 }
 
-/// Where the default gateway is known, only it is taken as the router: any other host on
-/// the LAN could answer first and report an external IP of its choice (the log target).
+/// Only the default gateway is taken as the router: any other host on the LAN could answer
+/// first and report an external IP of its choice (the log target).
 fn trusted_responder(ip: IpAddr, gateways: &[Ipv4Addr]) -> bool {
-    is_local(ip) && (gateways.is_empty() || matches!(ip, IpAddr::V4(v4) if gateways.contains(&v4)))
+    is_local(ip) && matches!(ip, IpAddr::V4(v4) if gateways.contains(&v4))
 }
 
 /// The `LOCATION` header of an SSDP answer.
@@ -548,7 +609,7 @@ mod tests {
         let ip = |s: &str| s.parse::<IpAddr>().unwrap();
         assert!(trusted_responder(ip("192.168.1.1"), &gw));
         assert!(!trusted_responder(ip("192.168.1.66"), &gw));
-        assert!(trusted_responder(ip("192.168.1.66"), &[])); // gateway unknown
+        assert!(!trusted_responder(ip("192.168.1.66"), &[])); // gateway unknown
         assert!(!trusted_responder(ip("203.0.113.10"), &[]));
     }
 
@@ -610,6 +671,28 @@ mod tests {
             vec![Ipv4Addr::new(192, 168, 178, 1), Ipv4Addr::new(10, 0, 0, 1)]
         );
         assert!(parse_route_table("").is_empty());
+    }
+
+    #[test]
+    fn finds_default_gateways_on_windows_and_bsd() {
+        let print = "IPv4-Routentabelle\n\
+            ===========================================================================\n\
+            Aktive Routen:\n\
+            Netzwerkziel    Netzwerkmaske          Gateway    Schnittstelle Metrik\n\
+                      0.0.0.0          0.0.0.0      192.168.1.1    192.168.1.10     25\n\
+                      0.0.0.0          0.0.0.0      203.0.113.1    203.0.113.10     50\n\
+                    127.0.0.0        255.0.0.0       Auf Verbindung      127.0.0.1    331\n\
+            Ständige Routen:\n\
+                      0.0.0.0          0.0.0.0      192.168.1.1  Standard\n";
+        assert_eq!(
+            parse_route_print(print),
+            vec![Ipv4Addr::new(192, 168, 1, 1)]
+        );
+        assert!(parse_route_print("Keine\n").is_empty());
+        let get = "   route to: default\ndestination: default\n       mask: default\n    gateway: 10.0.0.1\n  interface: en0\n";
+        assert_eq!(parse_route_get(get), vec![Ipv4Addr::new(10, 0, 0, 1)]);
+        assert!(parse_route_get("route: writing to routing socket: not in table\n").is_empty());
+        assert!(parse_route_get("    gateway: link#4\n").is_empty());
     }
 
     #[test]
