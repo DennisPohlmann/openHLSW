@@ -151,6 +151,8 @@ pub fn parse_players(w: &[String]) -> Vec<Player> {
     };
     let fields: Vec<String> = it.by_ref().take(n_fields).cloned().collect();
     let n = it.next().and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+    // The count comes from the server: no more players than the values sent hold, at most 256.
+    let n = n.min(it.len().div_ceil(fields.len().max(1))).min(256);
     let mut out = Vec::new();
     for i in 0..n {
         let mut p = Player {
@@ -178,6 +180,17 @@ pub fn parse_players(w: &[String]) -> Vec<Player> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn player_count_is_bounded_by_the_values_sent() {
+        let w = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert!(parse_players(&w("0 18446744073709551615")).is_empty());
+        let p = parse_players(&w("2 name score 99999 Ann 5 Bob"));
+        assert_eq!(p.len(), 2);
+        assert_eq!((p[1].name.as_str(), p[1].score), ("Bob", 0));
+        let many = format!("1 name 999 {}", vec!["x"; 1000].join(" "));
+        assert_eq!(parse_players(&w(&many)).len(), 256);
+    }
 
     fn w(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
