@@ -2,3 +2,5 @@
 *.ron
 /dist
 /build
+/.claude/
+/CLAUDE.md
