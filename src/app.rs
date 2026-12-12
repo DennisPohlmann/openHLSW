@@ -3091,16 +3091,20 @@ impl OpenHlswApp {
         let addr = s.address.to_string();
         out.into_iter()
             .map(|arg| {
-                let mut arg = arg
-                    .replace("<SERVERIP>", &s.address.host)
-                    .replace("<SERVERPORT>", &s.address.port.to_string())
-                    .replace("<SERVERADDR>", &addr)
-                    .replace("<CONNECTADDRPORT>", &addr)
-                    .replace("<PASSWORD>", self.join_password.trim())
-                    .replace("<RCONPASSWORD>", &s.rcon_password)
-                    .replace("<PLAYERNAME>", name);
-                expand_rules(&mut arg, |key| s.rule(key));
-                arg
+                expand_placeholders(&arg, |key| {
+                    Some(match key {
+                        "SERVERIP" => s.address.host.clone(),
+                        "SERVERPORT" => s.address.port.to_string(),
+                        "SERVERADDR" | "CONNECTADDRPORT" => addr.clone(),
+                        "PASSWORD" => self.join_password.trim().to_string(),
+                        "RCONPASSWORD" => s.rcon_password.clone(),
+                        "PLAYERNAME" => name.to_string(),
+                        _ => {
+                            let cvar = key.strip_prefix("RULE(")?.strip_suffix(')')?;
+                            s.rule(cvar).unwrap_or_default().to_string()
+                        }
+                    })
+                })
             })
             .collect()
     }
@@ -13049,23 +13053,33 @@ fn apply_log_stats(players: &mut HashMap<String, LogPlayer>, line: &str) {
     }
 }
 
-
-/// Appends a log line to `<config dir>/logs/<server>/<YYYY-MM-DD>.<ext>`.
-/// Replaces every `<RULE(key)>` in `arg` with that server rule ("" if unknown). Searches
-/// on after each inserted value: a rule value (from the server) that holds `<RULE(` again
-/// is not expanded, or it could loop for ever.
-fn expand_rules<'a>(arg: &mut String, rule: impl Fn(&str) -> Option<&'a str>) {
-    let mut from = 0;
-    while let Some(start) = arg[from..].find("<RULE(").map(|i| from + i) {
-        let Some(end) = arg[start..].find(")>") else {
-            break;
+/// Replaces every `<NAME>` and `<RULE(cvar)>` placeholder in one pass. A value put in is
+/// never scanned again, so `<RCON<PASSWORD>PASSWORD>` cannot turn into `<RCONPASSWORD>`.
+fn expand_placeholders(arg: &str, value: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::with_capacity(arg.len());
+    let mut rest = arg;
+    while let Some(start) = rest.find('<') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let end = if rest[1..].starts_with("RULE(") {
+            rest.find(")>").map(|i| i + 1)
+        } else {
+            rest.find('>')
         };
-        let value = rule(&arg[start + 6..start + end]).unwrap_or_default().to_string();
-        arg.replace_range(start..start + end + 2, &value);
-        from = start + value.len();
+        match end.and_then(|end| Some((end, value(&rest[1..end])?))) {
+            Some((end, v)) => {
+                out.push_str(&v);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('<');
+                rest = &rest[1..];
+            }
+        }
     }
+    out.push_str(rest);
+    out
 }
-
 
 /// `MM/DD/YYYY` at the start of a log line → `YYYY-MM-DD`, else `log`. Digits only: the
 /// line comes from the network and must not put `..`, `\\` or `C:` into the file name.
@@ -13081,6 +13095,7 @@ fn log_file_date(line: &str) -> String {
     }
 }
 
+/// Appends a log line to `<config dir>/logs/<server>/<YYYY-MM-DD>.<ext>`.
 fn append_log_file(server: &str, line: &str, ext: &str) {
     use std::io::Write as _;
     let Some(base) = config::path().and_then(|p| p.parent().map(|d| d.join("logs"))) else {
@@ -13464,9 +13479,23 @@ mod tests {
             "rate" => Some("25000"),
             _ => None,
         };
-        let mut arg = "+rate <RULE(rate)> <RULE(k)> <RULE(none)>".to_string();
-        expand_rules(&mut arg, rule);
+        let value = |k: &str| {
+            let cvar = k.strip_prefix("RULE(")?.strip_suffix(')')?;
+            Some(rule(cvar).unwrap_or_default().to_string())
+        };
+        let arg = expand_placeholders("+rate <RULE(rate)> <RULE(k)> <RULE(none)>", value);
         assert_eq!(arg, "+rate 25000 <RULE(k)>x ");
+    }
+
+    #[test]
+    fn nested_placeholders_do_not_build_the_rcon_password() {
+        let value = |k: &str| match k {
+            "PASSWORD" => Some(String::new()),
+            "RCONPASSWORD" => Some("secret".to_string()),
+            _ => None,
+        };
+        let arg = expand_placeholders("+name <RCON<PASSWORD>PASSWORD> <a <RCONPASSWORD>", value);
+        assert_eq!(arg, "+name <RCONPASSWORD> <a secret");
     }
 
     #[test]
