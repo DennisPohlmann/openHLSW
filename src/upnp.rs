@@ -328,8 +328,15 @@ fn default_gateways() -> Vec<Ipv4Addr> {
     #[cfg(target_os = "linux")]
     let gateways = std::fs::read_to_string("/proc/net/route").map(|t| parse_route_table(&t));
     #[cfg(windows)]
-    let gateways =
-        route_output("route", &["print", "-4", "0.0.0.0"]).map(|t| parse_route_print(&t));
+    let gateways = {
+        // Full path: a bare "route" is looked up in the program's own folder first.
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        route_output(
+            &format!(r"{root}\System32\route.exe"),
+            &["print", "-4", "0.0.0.0"],
+        )
+        .map(|t| parse_route_print(&t))
+    };
     #[cfg(not(any(target_os = "linux", windows)))]
     let gateways =
         route_output("/sbin/route", &["-n", "get", "default"]).map(|t| parse_route_get(&t));
