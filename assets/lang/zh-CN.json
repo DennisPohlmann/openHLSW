@@ -595,7 +595,6 @@
  "min": "分钟",
  "ms (0 = off)": "毫秒（0 = 关闭）",
  "name, Steam ID or IP": "名称、Steam ID 或 IP",
- "openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT and/or Apache-2.0 licenses; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW 使用采用 MIT 和/或 Apache-2.0 许可的 Rust 库（egui/eframe、serde 等）；其中两个 egui 组件以修改后的形式包含（文字更清晰）。openHLSW 不自带字体：所有文字都使用系统字体。服务器位置来自 ip-api.com。",
  "openHLSW only talks to the servers in your lists. Server and player locations are looked up at ip-api.com (can be switched off under Settings → Misc). No account, no master server, no tracking.": "openHLSW 只与你列表中的服务器通信。服务器和玩家的位置通过 ip-api.com 查询（可在 设置 → 其他 中关闭）。无需账户、无主服务器、无跟踪。",
  "path to a .wav file": ".wav 文件路径",
  "path to the game .exe, empty = Steam": "游戏 .exe 的路径，留空 = Steam",
@@ -741,5 +740,12 @@
  "Downloaded and checked (SHA-256): {file}": "已下载并校验 (SHA-256)：{file}",
  "Show in folder": "在文件夹中显示",
  "Download failed: {e}": "下载失败：{e}",
- "Updates come with the package manager (apt / dnf).": "更新通过软件包管理器 (apt / dnf) 提供。"
+ "Updates come with the package manager (apt / dnf).": "更新通过软件包管理器 (apt / dnf) 提供。",
+ "openHLSW is built with Rust libraries (egui/eframe, serde and others), each listed below with its license; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW 使用 Rust 库（egui/eframe、serde 等），下方列出了每个库及其许可；其中两个 egui 组件以修改后的形式包含（文字更清晰）。openHLSW 不自带字体：所有文字都使用系统字体。服务器位置来自 ip-api.com。",
+ "Source and license of every game icon": "每个游戏图标的来源和许可",
+ "Libraries and their licenses": "库及其许可",
+ "Icon": "图标",
+ "Game(s)": "游戏",
+ "Source": "来源",
+ "Crate": "Crate"
 }

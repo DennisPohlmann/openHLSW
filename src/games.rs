@@ -10,7 +10,7 @@ pub struct Game {
     /// HLSW's internal name (Games.cfg key).
     pub key: &'static str,
     pub name: &'static str,
-    /// Key of the icon in assets/games ("" = none).
+    /// Key of the icon in assets/games ("Generic" = the neutral icon for games without one).
     pub icon: &'static str,
     pub protocol: Protocol,
     /// Cannot be detected from the address: listed under "Not detectable games".
@@ -41,7 +41,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "7DTD",
         name: "7 Days to Die",
-        icon: "",
+        icon: "7DTD",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -61,7 +61,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "AA3",
         name: "America's Army 3",
-        icon: "",
+        icon: "AA3",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -81,7 +81,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "AAPG",
         name: "America's Army: Proving Grounds",
-        icon: "",
+        icon: "AAPG",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -91,7 +91,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "ARKSE",
         name: "ARK: Survival Evolved",
-        icon: "",
+        icon: "ARKSE",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -121,7 +121,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "ARMA3",
         name: "Arma 3",
-        icon: "",
+        icon: "ARMA3",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -141,7 +141,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Atlas",
         name: "Atlas",
-        icon: "",
+        icon: "Atlas",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -151,7 +151,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Avorion",
         name: "Avorion",
-        icon: "",
+        icon: "Avorion",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -161,7 +161,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Barotrauma",
         name: "Barotrauma",
-        icon: "",
+        icon: "Barotrauma",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -171,7 +171,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Batt1944",
         name: "Battalion 1944",
-        icon: "",
+        icon: "Batt1944",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -221,7 +221,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "BF4",
         name: "Battlefield 4",
-        icon: "",
+        icon: "BF4",
         protocol: Protocol::Frostbite,
         not_detectable: true,
         default_query_port: 0,
@@ -231,7 +231,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "BFH",
         name: "Battlefield Hardline",
-        icon: "",
+        icon: "BFH",
         protocol: Protocol::Frostbite,
         not_detectable: true,
         default_query_port: 0,
@@ -261,7 +261,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "BlackMesa",
         name: "Black Mesa",
-        icon: "",
+        icon: "BlackMesa",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -321,7 +321,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CoDMW2",
         name: "Call of Duty: Modern Warfare 2",
-        icon: "",
+        icon: "CoDMW2",
         protocol: Protocol::Quake3,
         not_detectable: true,
         default_query_port: 0,
@@ -331,7 +331,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CoDMW3",
         name: "Call of Duty: Modern Warfare 3",
-        icon: "",
+        icon: "CoDMW3",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -371,7 +371,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Citadel",
         name: "Citadel: Forged with Fire",
-        icon: "",
+        icon: "Citadel",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -381,7 +381,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "ConanExiles",
         name: "Conan Exiles",
-        icon: "",
+        icon: "ConanExiles",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -391,7 +391,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Contagion",
         name: "Contagion",
-        icon: "",
+        icon: "Contagion",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -401,7 +401,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CS15",
         name: "Counter-Strike 1.5",
-        icon: "",
+        icon: "HL_CS",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -411,7 +411,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CS16",
         name: "Counter-Strike 1.6",
-        icon: "",
+        icon: "HL_CS",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -421,7 +421,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CS2",
         name: "Counter-Strike 2",
-        icon: "",
+        icon: "HL2_CS2",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -431,7 +431,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CS2D",
         name: "Counter-Strike 2D",
-        icon: "",
+        icon: "CS2D",
         protocol: Protocol::Cs2d,
         not_detectable: true,
         default_query_port: 0,
@@ -441,7 +441,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CSCZ",
         name: "Counter-Strike: Condition Zero",
-        icon: "",
+        icon: "HL_CZ",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -451,7 +451,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CSGO",
         name: "Counter-Strike: Global Offensive",
-        icon: "",
+        icon: "HL2_CS2",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -461,7 +461,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "CSS",
         name: "Counter-Strike: Source",
-        icon: "",
+        icon: "HL2_CSS",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -481,7 +481,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Crysis2",
         name: "Crysis 2",
-        icon: "",
+        icon: "Crysis2",
         protocol: Protocol::GameSpy2,
         not_detectable: false,
         default_query_port: 0,
@@ -501,7 +501,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "DAL",
         name: "Dark and Light",
-        icon: "",
+        icon: "DAL",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -521,7 +521,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "DoD",
         name: "Day of Defeat",
-        icon: "",
+        icon: "HL_DoD",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -531,7 +531,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "DoDS",
         name: "Day of Defeat: Source",
-        icon: "",
+        icon: "HL2_DoD",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -541,7 +541,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "DoW",
         name: "Days of War",
-        icon: "",
+        icon: "DoW",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -551,7 +551,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "DayZ",
         name: "DayZ",
-        icon: "",
+        icon: "DayZ",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -561,7 +561,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "DayZMod",
         name: "DayZ Mod",
-        icon: "",
+        icon: "DayZ",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -591,7 +591,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Eco",
         name: "Eco",
-        icon: "",
+        icon: "Eco",
         protocol: Protocol::Eco,
         not_detectable: true,
         default_query_port: 0,
@@ -621,7 +621,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "EGS",
         name: "Empyrion - Galactic Survival",
-        icon: "",
+        icon: "EGS",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -671,7 +671,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "FoF",
         name: "Fistful of Frags",
-        icon: "",
+        icon: "FoF",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -681,7 +681,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "FiveM",
         name: "FiveM (GTA V)",
-        icon: "",
+        icon: "FiveM",
         protocol: Protocol::Cfx,
         not_detectable: true,
         default_query_port: 0,
@@ -691,7 +691,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "FFE",
         name: "Fortress Forever",
-        icon: "",
+        icon: "HL2_FF",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -711,7 +711,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "GMod",
         name: "Garry's Mod",
-        icon: "",
+        icon: "HL2_GM",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -731,7 +731,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Grav",
         name: "GRAV Online",
-        icon: "",
+        icon: "Grav",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -771,7 +771,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "HL2DM",
         name: "Half-Life 2: Deathmatch",
-        icon: "",
+        icon: "HL2",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -791,7 +791,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "HLL",
         name: "Hell Let Loose",
-        icon: "",
+        icon: "HLL",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -801,7 +801,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "HD2",
         name: "Hidden & Dangerous 2",
-        icon: "",
+        icon: "HD2",
         protocol: Protocol::GameSpy2,
         not_detectable: false,
         default_query_port: 0,
@@ -811,7 +811,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Hurtworld",
         name: "Hurtworld",
-        icon: "",
+        icon: "Hurtworld",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -821,7 +821,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Insurgency",
         name: "Insurgency",
-        icon: "",
+        icon: "HL2_INS",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -831,7 +831,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "InsurgencySS",
         name: "Insurgency: Sandstorm",
-        icon: "",
+        icon: "InsurgencySS",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -871,7 +871,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "JC2MP",
         name: "Just Cause 2: Multiplayer",
-        icon: "",
+        icon: "JC2MP",
         protocol: Protocol::GameSpy2,
         not_detectable: false,
         default_query_port: 0,
@@ -881,7 +881,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "JC3",
         name: "Just Cause 3",
-        icon: "",
+        icon: "JC3",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -901,7 +901,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "KF2",
         name: "Killing Floor 2",
-        icon: "",
+        icon: "KF2",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -911,7 +911,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Kingpin",
         name: "Kingpin: Life of Crime",
-        icon: "",
+        icon: "Kingpin",
         protocol: Protocol::Quake,
         not_detectable: true,
         default_query_port: 0,
@@ -951,7 +951,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "LiF",
         name: "Life is Feudal",
-        icon: "",
+        icon: "LiF",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -961,7 +961,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "LHMP",
         name: "Lost Heaven Multiplayer (Mafia)",
-        icon: "",
+        icon: "LHMP",
         protocol: Protocol::Lhmp,
         not_detectable: true,
         default_query_port: 0,
@@ -971,7 +971,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "M2MP",
         name: "Mafia 2 Multiplayer",
-        icon: "",
+        icon: "M2MP",
         protocol: Protocol::M2mp,
         not_detectable: true,
         default_query_port: 0,
@@ -1031,7 +1031,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Minecraft",
         name: "Minecraft",
-        icon: "",
+        icon: "Generic",
         protocol: Protocol::Minecraft,
         not_detectable: true,
         default_query_port: 0,
@@ -1041,7 +1041,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "MinecraftBE",
         name: "Minecraft: Bedrock Edition",
-        icon: "",
+        icon: "Generic",
         protocol: Protocol::Raknet,
         not_detectable: true,
         default_query_port: 0,
@@ -1051,7 +1051,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Miscreated",
         name: "Miscreated",
-        icon: "",
+        icon: "Miscreated",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1061,7 +1061,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Modiverse",
         name: "Modiverse",
-        icon: "",
+        icon: "Modiverse",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1071,7 +1071,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Mordhau",
         name: "MORDHAU",
-        icon: "",
+        icon: "Mordhau",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1101,7 +1101,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Mumble",
         name: "Mumble",
-        icon: "",
+        icon: "Mumble",
         protocol: Protocol::Mumble,
         not_detectable: true,
         default_query_port: 0,
@@ -1111,7 +1111,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "NS2",
         name: "Natural Selection 2",
-        icon: "",
+        icon: "NS2",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1141,7 +1141,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "NMRiH",
         name: "No More Room in Hell",
-        icon: "",
+        icon: "NMRiH",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1151,7 +1151,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "OF",
         name: "Open Fortress",
-        icon: "",
+        icon: "OF",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1161,7 +1161,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "OpenTTD",
         name: "OpenTTD",
-        icon: "",
+        icon: "OpenTTD",
         protocol: Protocol::OpenTtd,
         not_detectable: true,
         default_query_port: 0,
@@ -1211,7 +1211,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "PixARK",
         name: "PixARK",
-        icon: "",
+        icon: "PixARK",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1221,7 +1221,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "PostScriptum",
         name: "Post Scriptum",
-        icon: "",
+        icon: "PostScriptum",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1261,7 +1261,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "PRBF2",
         name: "Project Reality: BF2",
-        icon: "",
+        icon: "BF2_Classic",
         protocol: Protocol::GameSpy2,
         not_detectable: false,
         default_query_port: 29900,
@@ -1271,7 +1271,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Zomboid",
         name: "Project Zomboid",
-        icon: "",
+        icon: "Zomboid",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1331,7 +1331,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "QuakeLive",
         name: "Quake Live",
-        icon: "",
+        icon: "QuakeLive",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1361,7 +1361,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "RedM",
         name: "RedM (Red Dead Redemption 2)",
-        icon: "",
+        icon: "RedM",
         protocol: Protocol::Cfx,
         not_detectable: true,
         default_query_port: 0,
@@ -1381,7 +1381,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "rFactor",
         name: "rFactor",
-        icon: "",
+        icon: "rFactor",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1391,7 +1391,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "rFactor2",
         name: "rFactor 2",
-        icon: "",
+        icon: "rFactor2",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1401,7 +1401,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "RS2",
         name: "Rising Storm 2: Vietnam",
-        icon: "",
+        icon: "RS2",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1421,7 +1421,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Rust",
         name: "Rust",
-        icon: "",
+        icon: "Rust",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1441,7 +1441,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "SAMP",
         name: "San Andreas Multiplayer (SA-MP)",
-        icon: "",
+        icon: "SAMP",
         protocol: Protocol::Samp,
         not_detectable: true,
         default_query_port: 0,
@@ -1501,7 +1501,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Soldat",
         name: "Soldat",
-        icon: "",
+        icon: "Soldat",
         protocol: Protocol::Ase,
         not_detectable: true,
         default_query_port: 0,
@@ -1521,7 +1521,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "SpaceEngineers",
         name: "Space Engineers",
-        icon: "",
+        icon: "SpaceEngineers",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1531,7 +1531,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Squad",
         name: "Squad",
-        icon: "",
+        icon: "Squad",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1551,7 +1551,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "StarMade",
         name: "StarMade",
-        icon: "",
+        icon: "StarMade",
         protocol: Protocol::StarMade,
         not_detectable: true,
         default_query_port: 0,
@@ -1561,7 +1561,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Stationeers",
         name: "Stationeers",
-        icon: "",
+        icon: "Stationeers",
         protocol: Protocol::Stationeers,
         not_detectable: true,
         default_query_port: 0,
@@ -1571,7 +1571,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Stormworks",
         name: "Stormworks",
-        icon: "",
+        icon: "Stormworks",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1581,7 +1581,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "SvenCoop",
         name: "Sven Co-op",
-        icon: "",
+        icon: "SvenCoop",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1611,7 +1611,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "TF2",
         name: "Team Fortress 2",
-        icon: "",
+        icon: "HL2_TF2",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1641,7 +1641,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Teeworlds",
         name: "Teeworlds",
-        icon: "",
+        icon: "Teeworlds",
         protocol: Protocol::Teeworlds,
         not_detectable: true,
         default_query_port: 0,
@@ -1651,7 +1651,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Terraria",
         name: "Terraria (TShock)",
-        icon: "",
+        icon: "Terraria",
         protocol: Protocol::TShock,
         not_detectable: true,
         default_query_port: 0,
@@ -1661,7 +1661,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "TheForest",
         name: "The Forest",
-        icon: "",
+        icon: "TheForest",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1671,7 +1671,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "TheShip",
         name: "The Ship",
-        icon: "",
+        icon: "TheShip",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1681,7 +1681,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Tibia",
         name: "Tibia (Open Tibia)",
-        icon: "",
+        icon: "Generic",
         protocol: Protocol::Tibia,
         not_detectable: true,
         default_query_port: 0,
@@ -1761,7 +1761,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Unturned",
         name: "Unturned",
-        icon: "",
+        icon: "Unturned",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1781,7 +1781,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "VRising",
         name: "V Rising",
-        icon: "",
+        icon: "VRising",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1791,7 +1791,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Valheim",
         name: "Valheim",
-        icon: "",
+        icon: "Valheim",
         protocol: Protocol::A2s,
         not_detectable: true,
         default_query_port: 0,
@@ -1851,7 +1851,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Wurm",
         name: "Wurm Unlimited",
-        icon: "",
+        icon: "Wurm",
         protocol: Protocol::A2s,
         not_detectable: false,
         default_query_port: 0,
@@ -1906,5 +1906,34 @@ mod tests {
                 g.name
             );
         }
+    }
+
+    /// Every game has an icon file, and every icon file a row (source, license) in
+    /// assets/games/ICONS.tsv, which "? → License" shows.
+    #[test]
+    fn every_icon_exists_and_has_a_license_note() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/games");
+        for g in GAMES {
+            let file = format!("{dir}/GameType_{}.ico", g.icon);
+            assert!(
+                std::path::Path::new(&file).exists(),
+                "{}: no {file}",
+                g.name
+            );
+        }
+        let notes = include_str!("../assets/games/ICONS.tsv");
+        let mut listed: Vec<&str> = notes
+            .lines()
+            .skip(1)
+            .filter_map(|l| l.split('\t').next())
+            .collect();
+        let mut files: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| n.ends_with(".ico"))
+            .collect();
+        listed.sort_unstable();
+        files.sort_unstable();
+        assert_eq!(listed, files, "assets/games/ICONS.tsv must list every icon once");
     }
 }

@@ -586,7 +586,6 @@
  "min": "perc",
  "ms (0 = off)": "ms (0 = ki)",
  "name, Steam ID or IP": "név, Steam ID vagy IP",
- "openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT and/or Apache-2.0 licenses; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "Az openHLSW Rust-könyvtárakat használ (egui/eframe, serde és mások) MIT és/vagy Apache-2.0 licenccel; az egui két része módosított formában szerepel (élesebb szöveg). Az openHLSW nem hoz saját betűtípust: minden szöveg a rendszer betűtípusait használja. A szerverek helye az ip-api.com-ról származik.",
  "openHLSW only talks to the servers in your lists. Server and player locations are looked up at ip-api.com (can be switched off under Settings → Misc). No account, no master server, no tracking.": "Az openHLSW csak a listáidban lévő szerverekkel kommunikál. A szerverek és játékosok helyét az ip-api.com-tól kérdezi le (kikapcsolható: Beállítások → Egyéb). Nincs fiók, nincs mesterszerver, nincs követés.",
  "path to a .wav file": "egy .wav fájl útja",
  "path to the game .exe, empty = Steam": "a játék .exe fájljának útja, üres = Steam",
@@ -731,5 +730,12 @@
  "Downloaded and checked (SHA-256): {file}": "Letöltve és ellenőrizve (SHA-256): {file}",
  "Show in folder": "Megjelenítés mappában",
  "Download failed: {e}": "A letöltés sikertelen: {e}",
- "Updates come with the package manager (apt / dnf).": "A frissítéseket a csomagkezelő telepíti (apt / dnf)."
+ "Updates come with the package manager (apt / dnf).": "A frissítéseket a csomagkezelő telepíti (apt / dnf).",
+ "openHLSW is built with Rust libraries (egui/eframe, serde and others), each listed below with its license; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "Az openHLSW Rust-könyvtárakat használ (egui/eframe, serde és mások), ezek licencükkel együtt lent vannak felsorolva; az egui két része módosított formában szerepel (élesebb szöveg). Az openHLSW nem hoz saját betűtípust: minden szöveg a rendszer betűtípusait használja. A szerverek helye az ip-api.com-ról származik.",
+ "Source and license of every game icon": "Minden játékikon forrása és licence",
+ "Libraries and their licenses": "Könyvtárak és licenceik",
+ "Icon": "Ikon",
+ "Game(s)": "Játék(ok)",
+ "Source": "Forrás",
+ "Crate": "Crate"
 }

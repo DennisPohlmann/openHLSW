@@ -1202,6 +1202,25 @@ const GAMES_DOC: &str = "https://github.com/DennisPohlmann/openHLSW/blob/main/do
 const LICENSE_TEXT: &str = include_str!("../LICENSE");
 const GAME_ICONS_NOTICE: &str = include_str!("../assets/games/NOTICE.txt");
 const FLAGS_NOTICE: &str = include_str!("../assets/FLAGS-LICENSE.txt");
+/// Source and license of every game icon (one row per file in assets/games).
+const GAME_ICONS_TABLE: &str = include_str!("../assets/games/ICONS.tsv");
+/// License texts of the icons taken from open-source games.
+const GAME_ICON_LICENSES: [(&str, &str); 3] = [
+    (
+        "Teeworlds (zlib)",
+        include_str!("../assets/games/licenses/Teeworlds-zlib.txt"),
+    ),
+    (
+        "Soldat (MIT)",
+        include_str!("../assets/games/licenses/Soldat-MIT.txt"),
+    ),
+    (
+        "Mumble (BSD-3-Clause)",
+        include_str!("../assets/games/licenses/Mumble-BSD-3-Clause.txt"),
+    ),
+];
+/// Every crate openHLSW is built from (tools/gen-dependency-licenses.py).
+const DEPENDENCIES_TABLE: &str = include_str!("../assets/DEPENDENCIES.tsv");
 
 /// Joins the hard-wrapped lines of a notice file into paragraphs that wrap with the window.
 fn unwrap_paragraphs(text: &str) -> String {
@@ -1564,6 +1583,28 @@ fn update_status_view(
         });
 }
 
+/// A table file (tab-separated, the first line "# " + column titles) as a grid.
+fn tsv_grid(ui: &mut Ui, id: &str, table: &str) {
+    // Columns share the window's width; long cells wrap instead of running off the side.
+    let columns = table.lines().next().map_or(1, |l| l.split('\t').count()) as f32;
+    let width = (ui.available_width() - 8.0 * columns) / columns;
+    egui::Grid::new(id)
+        .striped(true)
+        .max_col_width(width.max(60.0))
+        .show(ui, |ui| {
+            for (i, line) in table.lines().enumerate() {
+                for cell in line.trim_start_matches("# ").split('\t') {
+                    if i == 0 {
+                        ui.strong(crate::i18n::t(cell));
+                    } else {
+                        ui.label(cell);
+                    }
+                }
+                ui.end_row();
+            }
+        });
+}
+
 fn license_view(ui: &mut Ui) {
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.heading(tr!("openHLSW"));
@@ -1579,17 +1620,30 @@ fn license_view(ui: &mut Ui) {
         ui.add_space(8.0);
         ui.heading(tr!("Game icons"));
         ui.label(unwrap_paragraphs(GAME_ICONS_NOTICE));
+        egui::CollapsingHeader::new(tr!("Source and license of every game icon"))
+            .default_open(false)
+            .show(ui, |ui| tsv_grid(ui, "game_icon_licenses", GAME_ICONS_TABLE));
+        for (name, text) in GAME_ICON_LICENSES {
+            egui::CollapsingHeader::new(name)
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.label(RichText::new(text).monospace().size(11.0));
+                });
+        }
         ui.add_space(8.0);
         ui.heading(tr!("Country flags"));
         ui.label(unwrap_paragraphs(FLAGS_NOTICE));
         ui.add_space(8.0);
         ui.heading(tr!("Other components"));
         ui.label(
-            tr!("openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT \
-             and/or Apache-2.0 licenses; two of egui's crates are included in a modified form \
-             (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of \
-             your system. Server locations come from ip-api.com."),
+            tr!("openHLSW is built with Rust libraries (egui/eframe, serde and others), each \
+             listed below with its license; two of egui's crates are included in a modified \
+             form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts \
+             of your system. Server locations come from ip-api.com."),
         );
+        egui::CollapsingHeader::new(tr!("Libraries and their licenses"))
+            .default_open(false)
+            .show(ui, |ui| tsv_grid(ui, "dependency_licenses", DEPENDENCIES_TABLE));
         if cfg!(all(unix, not(target_os = "macos"))) {
             ui.label(tr!(
                 "On Linux and FreeBSD, the title bar under Wayland draws its text with FreeType \
@@ -14157,5 +14211,33 @@ mod tests {
         assert_eq!(split_from_pointer(rect(407.0), 1000.0), 0.9);
         assert_eq!(split_from_pointer(rect(3.0), 2.0), 0.75);
         assert_eq!(clamp_console_split(f32::NAN), 0.75);
+    }
+
+    /// "? → License" lists every crate of Cargo.lock: run
+    /// `python3 tools/gen-dependency-licenses.py` after changing dependencies.
+    #[test]
+    fn dependency_list_is_current() {
+        let lock = include_str!("../Cargo.lock");
+        let mut locked: Vec<String> = lock
+            .split("[[package]]")
+            .skip(1)
+            .filter_map(|p| {
+                let field = |k: &str| {
+                    p.lines()
+                        .find_map(|l| l.strip_prefix(k)?.strip_prefix(" = \""))
+                        .map(|v| v.trim_end_matches('"').to_string())
+                };
+                let (name, version) = (field("name")?, field("version")?);
+                (name != "openhlsw").then(|| format!("{name} {version}"))
+            })
+            .collect();
+        let mut listed: Vec<String> = DEPENDENCIES_TABLE
+            .lines()
+            .skip(1)
+            .map(|l| l.split('\t').take(2).collect::<Vec<_>>().join(" "))
+            .collect();
+        locked.sort();
+        listed.sort();
+        assert_eq!(listed, locked, "run tools/gen-dependency-licenses.py");
     }
 }

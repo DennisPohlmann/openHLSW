@@ -591,7 +591,6 @@
  "max": "enint.",
  "ms (0 = off)": "ms (0 = pois)",
  "name, Steam ID or IP": "nimi, Steam-ID tai IP",
- "openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT and/or Apache-2.0 licenses; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW käyttää Rust-kirjastoja (egui/eframe, serde ym.) MIT- ja/tai Apache-2.0-lisensseillä; kaksi eguin osaa on mukana muokattuina (terävämpi teksti). openHLSW ei tuo omia fontteja: kaikki teksti käyttää järjestelmäsi fontteja. Palvelinten sijainnit tulevat ip-api.comista.",
  "openHLSW only talks to the servers in your lists. Server and player locations are looked up at ip-api.com (can be switched off under Settings → Misc). No account, no master server, no tracking.": "openHLSW viestii vain listojesi palvelimien kanssa. Palvelimien ja pelaajien sijainnit haetaan ip-api.comista (voi poistaa käytöstä kohdassa Asetukset → Muut). Ei tiliä, ei pääpalvelinta, ei seurantaa.",
  "path to a .wav file": "polku .wav-tiedostoon",
  "path to the game .exe, empty = Steam": "polku pelin .exe-tiedostoon, tyhjä = Steam",
@@ -736,5 +735,12 @@
  "Downloaded and checked (SHA-256): {file}": "Ladattu ja tarkistettu (SHA-256): {file}",
  "Show in folder": "Näytä kansiossa",
  "Download failed: {e}": "Lataus epäonnistui: {e}",
- "Updates come with the package manager (apt / dnf).": "Päivitykset tulevat paketinhallinnan kautta (apt / dnf)."
+ "Updates come with the package manager (apt / dnf).": "Päivitykset tulevat paketinhallinnan kautta (apt / dnf).",
+ "openHLSW is built with Rust libraries (egui/eframe, serde and others), each listed below with its license; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW käyttää Rust-kirjastoja (egui/eframe, serde ym.), jotka on lueteltu alla lisensseineen; kaksi eguin osaa on mukana muokattuina (terävämpi teksti). openHLSW ei tuo omia fontteja: kaikki teksti käyttää järjestelmäsi fontteja. Palvelinten sijainnit tulevat ip-api.comista.",
+ "Source and license of every game icon": "Jokaisen pelikuvakkeen lähde ja lisenssi",
+ "Libraries and their licenses": "Kirjastot ja niiden lisenssit",
+ "Icon": "Kuvake",
+ "Game(s)": "Peli(t)",
+ "Source": "Lähde",
+ "Crate": "Crate"
 }

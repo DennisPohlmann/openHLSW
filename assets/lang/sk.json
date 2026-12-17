@@ -577,7 +577,6 @@
  "ms (0 = off)": "ms (0 = vypnuté)",
  "name, Steam ID or IP": "meno, Steam ID alebo IP",
  "openHLSW JSON": "JSON openHLSW",
- "openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT and/or Apache-2.0 licenses; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW používa knižnice Rust (egui/eframe, serde a ďalšie) pod licenciami MIT a/alebo Apache-2.0; dve súčasti egui sú zahrnuté v upravenej podobe (ostrejší text). openHLSW nemá vlastné písma: všetok text používa písma vášho systému. Polohy serverov pochádzajú z ip-api.com.",
  "openHLSW only talks to the servers in your lists. Server and player locations are looked up at ip-api.com (can be switched off under Settings → Misc). No account, no master server, no tracking.": "openHLSW komunikuje len so servermi vo vašich zoznamoch. Poloha serverov a hráčov sa zisťuje na ip-api.com (dá sa vypnúť v Nastavenia → Rôzne). Žiadne konto, žiadny hlavný server, žiadne sledovanie.",
  "path to a .wav file": "cesta k súboru .wav",
  "path to the game .exe, empty = Steam": "cesta k .exe hry, prázdne = Steam",
@@ -720,5 +719,12 @@
  "Downloaded and checked (SHA-256): {file}": "Stiahnuté a overené (SHA-256): {file}",
  "Show in folder": "Zobraziť v priečinku",
  "Download failed: {e}": "Sťahovanie zlyhalo: {e}",
- "Updates come with the package manager (apt / dnf).": "Aktualizácie zabezpečuje správca balíkov (apt / dnf)."
+ "Updates come with the package manager (apt / dnf).": "Aktualizácie zabezpečuje správca balíkov (apt / dnf).",
+ "openHLSW is built with Rust libraries (egui/eframe, serde and others), each listed below with its license; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW používa knižnice Rust (egui/eframe, serde a ďalšie), každá je nižšie uvedená so svojou licenciou; dve súčasti egui sú zahrnuté v upravenej podobe (ostrejší text). openHLSW nemá vlastné písma: všetok text používa písma vášho systému. Polohy serverov pochádzajú z ip-api.com.",
+ "Source and license of every game icon": "Zdroj a licencia každej ikony hry",
+ "Libraries and their licenses": "Knižnice a ich licencie",
+ "Icon": "Ikona",
+ "Game(s)": "Hra/hry",
+ "Source": "Zdroj",
+ "Crate": "Crate"
 }

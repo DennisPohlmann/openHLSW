@@ -567,7 +567,6 @@
  "max": "maks",
  "ms (0 = off)": "ms (0 = av)",
  "name, Steam ID or IP": "navn, Steam-ID eller IP",
- "openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT and/or Apache-2.0 licenses; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW bruker Rust-biblioteker (egui/eframe, serde m.fl.) under MIT- og/eller Apache-2.0-lisensene; to deler av egui er med i endret form (skarpere tekst). openHLSW har ingen egne skrifter: all tekst bruker systemets skrifter. Serverplasseringer kommer fra ip-api.com.",
  "openHLSW only talks to the servers in your lists. Server and player locations are looked up at ip-api.com (can be switched off under Settings → Misc). No account, no master server, no tracking.": "openHLSW snakker bare med serverne i listene dine. Plassering av servere og spillere slås opp hos ip-api.com (kan slås av under Innstillinger → Diverse). Ingen konto, ingen masterserver, ingen sporing.",
  "path to a .wav file": "sti til en .wav-fil",
  "path to the game .exe, empty = Steam": "sti til spillets .exe, tom = Steam",
@@ -711,5 +710,12 @@
  "Downloaded and checked (SHA-256): {file}": "Lastet ned og kontrollert (SHA-256): {file}",
  "Show in folder": "Vis i mappe",
  "Download failed: {e}": "Nedlastingen mislyktes: {e}",
- "Updates come with the package manager (apt / dnf).": "Oppdateringer kommer via pakkebehandleren (apt / dnf)."
+ "Updates come with the package manager (apt / dnf).": "Oppdateringer kommer via pakkebehandleren (apt / dnf).",
+ "openHLSW is built with Rust libraries (egui/eframe, serde and others), each listed below with its license; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW bruker Rust-biblioteker (egui/eframe, serde m.fl.), som hver er oppført nedenfor med sin lisens; to deler av egui er med i endret form (skarpere tekst). openHLSW har ingen egne skrifter: all tekst bruker systemets skrifter. Serverplasseringer kommer fra ip-api.com.",
+ "Source and license of every game icon": "Kilde og lisens for hvert spillikon",
+ "Libraries and their licenses": "Biblioteker og lisensene deres",
+ "Icon": "Ikon",
+ "Game(s)": "Spill",
+ "Source": "Kilde",
+ "Crate": "Crate"
 }

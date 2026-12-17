@@ -568,7 +568,6 @@
  "ms (0 = off)": "ms (0 = désactivé)",
  "name, Steam ID or IP": "nom, Steam ID ou IP",
  "openHLSW JSON": "JSON openHLSW",
- "openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT and/or Apache-2.0 licenses; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW utilise des bibliothèques Rust (egui/eframe, serde et autres) sous licences MIT et/ou Apache-2.0 ; deux composants d'egui sont inclus sous forme modifiée (texte plus net). openHLSW ne fournit aucune police : tout le texte utilise les polices de votre système. Les emplacements des serveurs proviennent d'ip-api.com.",
  "openHLSW only talks to the servers in your lists. Server and player locations are looked up at ip-api.com (can be switched off under Settings → Misc). No account, no master server, no tracking.": "openHLSW ne communique qu'avec les serveurs de vos listes. La localisation des serveurs et des joueurs est demandée à ip-api.com (désactivable dans Paramètres → Divers). Pas de compte, pas de serveur maître, pas de pistage.",
  "path to a .wav file": "chemin vers un fichier .wav",
  "path to the game .exe, empty = Steam": "chemin vers le .exe du jeu, vide = Steam",
@@ -712,5 +711,13 @@
  "Downloaded and checked (SHA-256): {file}": "Téléchargé et vérifié (SHA-256) : {file}",
  "Show in folder": "Afficher dans le dossier",
  "Download failed: {e}": "Échec du téléchargement : {e}",
- "Updates come with the package manager (apt / dnf).": "Les mises à jour arrivent par le gestionnaire de paquets (apt / dnf)."
+ "Updates come with the package manager (apt / dnf).": "Les mises à jour arrivent par le gestionnaire de paquets (apt / dnf).",
+ "openHLSW is built with Rust libraries (egui/eframe, serde and others), each listed below with its license; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW utilise des bibliothèques Rust (egui/eframe, serde et autres), chacune listée ci-dessous avec sa licence ; deux composants d'egui sont inclus sous forme modifiée (texte plus net). openHLSW ne fournit aucune police : tout le texte utilise les polices de votre système. Les emplacements des serveurs proviennent d'ip-api.com.",
+ "Source and license of every game icon": "Origine et licence de chaque icône de jeu",
+ "Libraries and their licenses": "Bibliothèques et leurs licences",
+ "Icon": "Icône",
+ "Game(s)": "Jeu(x)",
+ "Source": "Origine",
+ "Crate": "Crate",
+ "Version": "Version"
 }

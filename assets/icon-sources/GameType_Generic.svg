@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Neutral icon for games without an icon of their own: a gamepad. Drawn for openHLSW. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a94a3"/>
+      <stop offset="1" stop-color="#4f5967"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#bg)" stroke="#2f3640" stroke-width="3"/>
+  <path d="M18 20 H46 C54 20 58 30 59 40 C60 48 54 52 49 46 L44 40 H20 L15 46 C10 52 4 48 5 40 C6 30 10 20 18 20 Z"
+        fill="#f2f4f7" stroke="#2f3640" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="15" y="27" width="12" height="4.5" rx="1" fill="#2f3640"/>
+  <rect x="18.75" y="23.25" width="4.5" height="12" rx="1" fill="#2f3640"/>
+  <circle cx="44" cy="26" r="3.2" fill="#2f3640"/>
+  <circle cx="44" cy="34" r="3.2" fill="#2f3640"/>
+  <circle cx="40" cy="30" r="3.2" fill="#2f3640"/>
+  <circle cx="48" cy="30" r="3.2" fill="#2f3640"/>
+</svg>

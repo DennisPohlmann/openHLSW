@@ -585,7 +585,6 @@
  "min": "dk",
  "ms (0 = off)": "ms (0 = kapalı)",
  "name, Steam ID or IP": "ad, Steam ID veya IP",
- "openHLSW is built with Rust libraries (egui/eframe, serde and others) under the MIT and/or Apache-2.0 licenses; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW, MIT ve/veya Apache-2.0 lisanslı Rust kütüphanelerini (egui/eframe, serde ve diğerleri) kullanır; egui'nin iki bileşeni değiştirilmiş hâlde yer alır (daha keskin metin). openHLSW kendi yazı tiplerini getirmez: tüm metin sisteminizin yazı tiplerini kullanır. Sunucu konumları ip-api.com'dan gelir.",
  "openHLSW only talks to the servers in your lists. Server and player locations are looked up at ip-api.com (can be switched off under Settings → Misc). No account, no master server, no tracking.": "openHLSW yalnızca listelerindeki sunucularla iletişim kurar. Sunucu ve oyuncu konumları ip-api.com'dan sorgulanır (Ayarlar → Diğer altından kapatılabilir). Hesap yok, ana sunucu yok, izleme yok.",
  "path to a .wav file": "bir .wav dosyasının yolu",
  "path to the game .exe, empty = Steam": "oyunun .exe dosyasının yolu, boş = Steam",
@@ -729,5 +728,12 @@
  "Downloaded and checked (SHA-256): {file}": "İndirildi ve doğrulandı (SHA-256): {file}",
  "Show in folder": "Klasörde göster",
  "Download failed: {e}": "İndirme başarısız: {e}",
- "Updates come with the package manager (apt / dnf).": "Güncellemeler paket yöneticisi üzerinden gelir (apt / dnf)."
+ "Updates come with the package manager (apt / dnf).": "Güncellemeler paket yöneticisi üzerinden gelir (apt / dnf).",
+ "openHLSW is built with Rust libraries (egui/eframe, serde and others), each listed below with its license; two of egui's crates are included in a modified form (sharper text). openHLSW brings no fonts of its own: all text uses the fonts of your system. Server locations come from ip-api.com.": "openHLSW, Rust kütüphanelerini (egui/eframe, serde ve diğerleri) kullanır; her biri lisansıyla birlikte aşağıda listelenmiştir; egui'nin iki bileşeni değiştirilmiş hâlde yer alır (daha keskin metin). openHLSW kendi yazı tiplerini getirmez: tüm metin sisteminizin yazı tiplerini kullanır. Sunucu konumları ip-api.com'dan gelir.",
+ "Source and license of every game icon": "Her oyun simgesinin kaynağı ve lisansı",
+ "Libraries and their licenses": "Kütüphaneler ve lisansları",
+ "Icon": "Simge",
+ "Game(s)": "Oyun(lar)",
+ "Source": "Kaynak",
+ "Crate": "Crate"
 }

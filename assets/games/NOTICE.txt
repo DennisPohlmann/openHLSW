@@ -11,9 +11,16 @@ HLSW program did. No ownership is claimed, and the authors of openHLSW take no
 responsibility for these images. If you are a rights holder and want an icon removed,
 please open an issue and it will be removed.
 
-Exceptions: GameType_DH2005.ico (deer head) and GameType_GS2.ico (globe with a "2",
-used for GameSpy 2 servers) were drawn for openHLSW and are licensed like openHLSW
-itself.
+Exceptions: GameType_DH2005.ico (deer head), GameType_GS2.ico (globe with a "2",
+used for GameSpy 2 servers) and GameType_Generic.ico (gamepad, used for games without an
+icon of their own) were drawn for openHLSW and are licensed like openHLSW itself.
+
+GameType_Teeworlds.ico, GameType_Soldat.ico and GameType_Mumble.ico are the icons of
+these open-source projects, used under their licenses (zlib, MIT and BSD-3-Clause; the
+texts are listed below).
+
+The icons of newer games (those listed with "Steam client icon" under "Source") are the
+icons their publishers show for them in Steam. The same notice applies to them.
 
 GameType_BF2_Classic.ico is GameType_BF2_XPACK.ico recoloured brown for Battlefield 2
 without the Special Forces expansion, like HLSW shows it.
