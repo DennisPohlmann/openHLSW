@@ -191,7 +191,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "BF2",
         name: "Battlefield 2",
-        icon: "BF2_Classic",
+        icon: "BF2",
         protocol: Protocol::GameSpy2,
         not_detectable: false,
         default_query_port: 29900,
@@ -1261,7 +1261,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "PRBF2",
         name: "Project Reality: BF2",
-        icon: "BF2_Classic",
+        icon: "BF2",
         protocol: Protocol::GameSpy2,
         not_detectable: false,
         default_query_port: 29900,
