@@ -271,6 +271,8 @@ services are gone), Metamod plugin management.
   after such an ICMP error the rate for the whole address, and the query is sent once more
   before the server counts as unreachable. Timeouts and these errors usually mean a firewall
   or DDoS protection drops queries; raise the interval or lower the query limit then.
+  A server shown as offline is still asked for its info every refresh, but on its own
+  budget: servers that are down never slow down or hold up the others on the same address.
 - **Other games**: Valve, GameSpy 1 and GameSpy 2 / 3 servers are detected automatically;
   GameSpy servers with an own query port are entered as `IP:gameport:queryport`. For all
   other games choose the game in the game list next to the address field before adding: its

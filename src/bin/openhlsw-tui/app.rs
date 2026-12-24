@@ -903,15 +903,20 @@ impl App {
             if !(due || details_missing) {
                 continue;
             }
-            let rules =
-                details_missing || s.details_at.is_none_or(|t| t.elapsed() >= DETAILS_REFRESH);
-            let players = rules || is_selected;
-            let cost = 1.0 + f64::from(u8::from(players)) + f64::from(u8::from(rules));
-            let host = used.entry(s.address.host.to_ascii_lowercase()).or_default();
-            if *host + cost > budget && *host > 0.0 {
-                continue;
+            // An offline server is only asked for its info, outside the host's budget: servers
+            // that are down must not hold up the others on the same host.
+            let offline = matches!(s.state, State::Offline(_));
+            let rules = details_missing
+                || (!offline && s.details_at.is_none_or(|t| t.elapsed() >= DETAILS_REFRESH));
+            let players = rules || (is_selected && !offline);
+            if !offline {
+                let cost = 1.0 + f64::from(u8::from(players)) + f64::from(u8::from(rules));
+                let host = used.entry(s.address.host.to_ascii_lowercase()).or_default();
+                if *host + cost > budget && *host > 0.0 {
+                    continue;
+                }
+                *host += cost;
             }
-            *host += cost;
             if rules {
                 s.details_at = Some(Instant::now());
             }
@@ -2498,5 +2503,31 @@ mod tests {
             finish(&mut app, &jobs);
         }
         assert_eq!(asked.len(), 30, "every server gets its turn");
+    }
+
+    #[test]
+    fn offline_servers_do_not_hold_up_the_others_on_their_host() {
+        let list: Vec<String> = (0..12)
+            .map(|i| format!("192.0.2.1:{}", 27015 + i))
+            .collect();
+        let list: Vec<&str> = list.iter().map(String::as_str).collect();
+        let mut app = test_app(&list);
+        let online = app.servers[11].id;
+        for s in &mut app.servers[..11] {
+            s.state = State::Offline("Port unreachable".into());
+        }
+        app.servers[11].state = State::Online;
+        app.selected_id = Some(online);
+        app.selected_at -= Duration::from_secs(1);
+        for _ in 0..3 {
+            app.last_refresh = None;
+            let jobs = app.due_queries(false);
+            // Every server is asked each round, the offline ones only for their info.
+            assert_eq!(jobs.len(), 12);
+            for j in &jobs {
+                assert_eq!(j.players, j.id == online);
+            }
+            finish(&mut app, &jobs);
+        }
     }
 }

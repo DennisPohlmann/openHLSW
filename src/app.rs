@@ -309,6 +309,13 @@ impl Server {
         }
     }
 
+    /// False while the server is shown as offline: it is then asked on its own budget only,
+    /// so its timeouts and ICMP errors ("port unreachable" from a stopped server) neither use
+    /// up nor slow down the budget of the other servers on the same address.
+    fn shares_host_budget(&self) -> bool {
+        !matches!(self.state, QueryState::Offline(_))
+    }
+
     /// A query failed: the retry counts too, and after an ICMP error (the address
     /// rejects us, often for sending too much) the server gets fewer queries.
     fn query_failed(&mut self, unreachable: bool) {
@@ -2414,16 +2421,19 @@ impl OpenHlswApp {
         s.budget_at = Instant::now();
 
         let rules_due = s.last_rules.is_none_or(|t| t.elapsed() >= RULES_REFRESH);
+        // An offline server is only asked for its info, on its own budget: servers that are
+        // down must not hold up the others on the same address.
+        let shared = s.shares_host_budget();
         // Info always; the rules when due (every 10 s); the players of the selected server.
         // They take turns: the one asked for longest ago goes first. With a fixed order, a
         // server that allows only about one query per second (many HLDS, or after dropped
         // queries) spent its whole budget on info, and the players (time, frags) and the
         // rules were never updated.
         let mut kinds = vec![(0, QueryKind::Info)];
-        if force_details || rules_due {
+        if force_details || (shared && rules_due) {
             kinds.push((2, QueryKind::Rules));
         }
-        if force_details || (selected && s.auto_update_status) {
+        if force_details || (shared && selected && s.auto_update_status) {
             kinds.push((1, QueryKind::Players));
         }
         kinds.sort_by_key(|&(slot, _)| s.sent[slot]);
@@ -2433,11 +2443,13 @@ impl OpenHlswApp {
             }
             // Explicit refreshes (click, F5) always go out; the budget may go negative
             // and the automatic refresh then waits until it has recovered.
-            if !force_details && (s.budget < 1.0 || host.budget < 1.0) {
+            if !force_details && (s.budget < 1.0 || (shared && host.budget < 1.0)) {
                 break;
             }
             s.budget -= 1.0;
-            host.budget -= 1.0;
+            if shared {
+                host.budget -= 1.0;
+            }
             s.busy[slot] = true;
             s.sent[slot] = Some(Instant::now());
             if slot == 2 {
@@ -3225,7 +3237,9 @@ impl OpenHlswApp {
                         }
                         Err(e) => {
                             s.query_failed(e.unreachable); // the retry
-                            host.failed(e.unreachable);
+                            if s.shares_host_budget() {
+                                host.failed(e.unreachable);
+                            }
                             if s.info.is_some() {
                                 s.push_ping(None);
                                 if !e.unreachable {
@@ -3262,7 +3276,9 @@ impl OpenHlswApp {
                         }
                         Err(e) => {
                             s.query_failed(e.unreachable);
-                            host.failed(e.unreachable);
+                            if s.shares_host_budget() {
+                                host.failed(e.unreachable);
+                            }
                         }
                     }
                 }
@@ -3280,7 +3296,9 @@ impl OpenHlswApp {
                         }
                         Err(e) => {
                             s.query_failed(e.unreachable);
-                            host.failed(e.unreachable);
+                            if s.shares_host_budget() {
+                                host.failed(e.unreachable);
+                            }
                         }
                     }
                 }
@@ -13584,6 +13602,19 @@ mod tests {
     #[test]
     fn status_line_without_room_for_a_name_does_not_panic() {
         assert!(parse_status_players("x '\n  '\n").is_empty());
+    }
+
+    #[test]
+    fn offline_servers_do_not_use_the_budget_of_their_address() {
+        let (notifier, _events) = Notifier::new(egui::Context::default());
+        let address = ServerAddress::parse("203.0.113.10:27015").unwrap();
+        let mut s = Server::new(1, address, &notifier);
+        // Not answered yet: shares the budget, so a long list does not start with a burst.
+        assert!(s.shares_host_budget());
+        s.state = QueryState::Online;
+        assert!(s.shares_host_budget());
+        s.state = QueryState::Offline("Port unreachable".into());
+        assert!(!s.shares_host_budget());
     }
 
     #[test]
