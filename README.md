@@ -473,7 +473,9 @@ artwork of the respective games, all rights belong to their owners, see
 (`assets/FLAGS-LICENSE.txt`). The modified egui crates in `vendor/` are under MIT or
 Apache-2.0; the console tool uses ratatui and crossterm (MIT). openHLSW includes no fonts. openHLSW is not affiliated with the original HLSW or
 with any game publisher. The license and these notices are also shown in the program under
-**? → License**.
+**? → License**, together with the source and license of every game icon
+([`assets/games/ICONS.tsv`](assets/games/ICONS.tsv)) and every library openHLSW is built
+from, with its version ([`assets/DEPENDENCIES.tsv`](assets/DEPENDENCIES.tsv)).
 The Wayland title bar on Linux and FreeBSD draws its text with FreeType (FreeType License or
 GPL-2.0-or-later, used here under the GPL; built into the Linux packages) and the system's
 Fontconfig; the program's license page lists it too.
