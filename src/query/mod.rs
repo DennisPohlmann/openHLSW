@@ -4,8 +4,9 @@
 //! All-Seeing Eye (Far Cry, MTA), Frostbite (Battlefield Bad Company 2 / 3), TeamSpeak 2 / 3,
 //! Ventrilo, Mumble, Tribes 2, Savage, Frontlines, SA-MP, Teeworlds, OpenTTD, Minecraft
 //! (Java and Bedrock), FiveM / RedM, Counter-Strike 2D, Tibia, StarMade, the Mafia
-//! multiplayer mods, the HTTP APIs of Terraria (TShock), Eco and Stationeers, and a
-//! reachability check for Shockvoice.
+//! multiplayer mods, the HTTP APIs of Terraria (TShock), Eco and Stationeers, the public
+//! server lists of Factorio and BeamMP (HTTPS), SCUM's master server, Satisfactory,
+//! Hytale (HytaleONE plugin), and a reachability check for Shockvoice.
 //!
 //! Every protocol returns the whole [`Status`] (info, players, rules) at once. The packet
 //! formats follow the descriptions in QStat, node-GameDig and GameQ (written anew here).
@@ -18,6 +19,7 @@ pub mod ffow;
 pub mod frostbite;
 pub mod gamespy1;
 pub mod http;
+pub mod hytale;
 pub mod mafia;
 pub mod minecraft;
 pub mod mumble;
@@ -25,7 +27,9 @@ pub mod openttd;
 pub mod quake;
 pub mod raknet;
 pub mod samp;
+pub mod satisfactory;
 pub mod savage;
+pub mod scum;
 pub mod starmade;
 pub mod teamspeak;
 pub mod teeworlds;
@@ -114,6 +118,16 @@ pub enum Protocol {
     Eco,
     /// Stationeers (public server list, HTTP).
     Stationeers,
+    /// Satisfactory lightweight query (UDP, game port).
+    Satisfactory,
+    /// Factorio (public server list, HTTPS).
+    Factorio,
+    /// BeamMP (public server list, HTTPS).
+    BeamMp,
+    /// SCUM (master server list, TCP).
+    Scum,
+    /// Hytale with the HytaleONE query plugin (UDP).
+    HytaleOne,
 }
 
 impl Protocol {
@@ -152,6 +166,11 @@ impl Protocol {
             Protocol::TShock => "TShock (HTTP)",
             Protocol::Eco => "Eco (HTTP)",
             Protocol::Stationeers => "Stationeers (HTTP)",
+            Protocol::Satisfactory => "Satisfactory",
+            Protocol::Factorio => "Factorio (HTTPS)",
+            Protocol::BeamMp => "BeamMP (HTTPS)",
+            Protocol::Scum => "SCUM master server",
+            Protocol::HytaleOne => "HytaleONE",
         }
     }
 
@@ -171,6 +190,9 @@ impl Protocol {
                 | Protocol::TShock
                 | Protocol::Eco
                 | Protocol::Stationeers
+                | Protocol::Factorio
+                | Protocol::BeamMp
+                | Protocol::Scum
         )
     }
 }
@@ -261,6 +283,11 @@ pub fn query(
             Protocol::TShock => http::query_tshock(addr, &target.host, each),
             Protocol::Eco => http::query_eco(addr, &target.host, each),
             Protocol::Stationeers => http::query_stationeers(ip, target.port, each),
+            Protocol::Satisfactory => satisfactory::query(addr, each),
+            Protocol::Factorio => http::query_factorio(ip, port, each),
+            Protocol::BeamMp => http::query_beammp(ip, port, each),
+            Protocol::Scum => scum::query(ip, port, each),
+            Protocol::HytaleOne => hytale::query(addr, each),
             Protocol::A2s | Protocol::GameSpy2 => {
                 return Err(QueryError::Protocol("not handled here".into()));
             }

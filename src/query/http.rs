@@ -1,7 +1,10 @@
 //! Servers that answer over HTTP with JSON: TShock (Terraria REST API, port 7878), Eco
-//! (web server, game port + 1) and Stationeers (public server list of the game).
+//! (web server, game port + 1), Stationeers (public server list of the game), and over
+//! HTTPS the public server lists of Factorio and BeamMP.
 
-use std::net::{SocketAddr, ToSocketAddrs};
+use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
+use std::process::Command;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -49,6 +52,46 @@ pub(crate) fn get(
         return Err(QueryError::Protocol(format!("HTTP {code}")));
     }
     Ok(buf[end + 4..].to_vec())
+}
+
+/// `curl` without a console window on Windows (openHLSW has no TLS library of its own;
+/// Windows 10 and later, macOS and Linux distributions ship curl).
+pub fn curl() -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new("curl");
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
+/// HTTPS GET through `curl`; returns the body of a 2xx answer (at most `max_bytes`).
+fn https_get(url: &str, timeout: Duration, max_bytes: u64) -> Result<Vec<u8>, QueryError> {
+    let secs = format!("{:.1}", timeout.as_secs_f32().max(1.0));
+    let out = curl()
+        .args([
+            "--silent",
+            "--fail",
+            "--proto",
+            "=https",
+            "--max-time",
+            &secs,
+            "--max-filesize",
+            &max_bytes.to_string(),
+            "--user-agent",
+            concat!("openHLSW/", env!("CARGO_PKG_VERSION")),
+            url,
+        ])
+        .output()
+        .map_err(|e| QueryError::Protocol(format!("curl: {e}")))?;
+    if !out.status.success() {
+        return Err(QueryError::Protocol(format!("HTTPS: curl {}", out.status)));
+    }
+    crate::stats::add_received(out.stdout.len());
+    Ok(out.stdout)
 }
 
 fn json(body: &[u8]) -> Result<Value, QueryError> {
@@ -248,6 +291,161 @@ pub fn parse_stationeers(v: &Value, ip: &str, port: u16) -> Result<Status, Query
     })
 }
 
+// --- Factorio -------------------------------------------------------------------
+
+/// Looks the server up in Factorio's public server list (matchmaking), like GameQ.
+/// Servers that are not public cannot be found.
+pub fn query_factorio(
+    ip: IpAddr,
+    port: u16,
+    timeout: Duration,
+) -> Result<(Status, QueryMeta), QueryError> {
+    let start = Instant::now();
+    let host = match ip {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => format!("[{v6}]"),
+    };
+    let url = format!("https://multiplayer.factorio.com/get-game-details/{host}:{port}");
+    // A server missing from the list is a 404: curl fails (a missing curl stays its error).
+    let body =
+        https_get(&url, timeout.max(Duration::from_secs(3)), 1 << 20).map_err(|e| match e {
+            QueryError::Protocol(m) if m.starts_with("HTTPS") => {
+                QueryError::Protocol("Factorio: server is not in the public server list".into())
+            }
+            e => e,
+        })?;
+    parse_factorio(&json(&body)?).map(|s| (s, meta(start.elapsed())))
+}
+
+pub fn parse_factorio(v: &Value) -> Result<Status, QueryError> {
+    if !v["name"].is_string() {
+        return Err(QueryError::Protocol("Factorio: bad answer".into()));
+    }
+    let players = v["players"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(i, p)| Player {
+            index: count(i),
+            name: text(p),
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    let ver = &v["application_version"];
+    let version = match (ver["game_version"].as_str(), ver["build_version"].as_u64()) {
+        (Some(g), Some(b)) => format!("{g}.{b}"),
+        (Some(g), None) => g.to_string(),
+        _ => String::new(),
+    };
+    let tags = v["tags"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(text)
+        .collect::<Vec<_>>()
+        .join(", ");
+    Ok(Status {
+        info: ServerInfo {
+            name: text(&v["name"]),
+            game: "Factorio".into(),
+            folder: "factorio".into(),
+            version,
+            players: count(players.len()),
+            max_players: count(num(&v["max_players"])),
+            passworded: v["has_password"].as_bool().unwrap_or(false),
+            server_type: b'd',
+            ..Default::default()
+        },
+        players,
+        rules: rules_from([
+            ("description".to_string(), text(&v["description"])),
+            ("tags".to_string(), tags),
+            (
+                "game_time_elapsed".to_string(),
+                text(&v["game_time_elapsed"]),
+            ),
+        ]),
+    })
+}
+
+// --- BeamMP -----------------------------------------------------------------------
+
+/// The whole public server list of BeamMP (some MB): fetched at most once a minute for
+/// all BeamMP servers together.
+static BEAMMP_LIST: Mutex<Option<(Instant, Arc<Value>)>> = Mutex::new(None);
+
+pub fn query_beammp(
+    ip: IpAddr,
+    port: u16,
+    timeout: Duration,
+) -> Result<(Status, QueryMeta), QueryError> {
+    let start = Instant::now();
+    // Held while fetching, so parallel queries wait for one download.
+    let mut cached = BEAMMP_LIST.lock().unwrap_or_else(|e| e.into_inner());
+    let list = match &*cached {
+        Some((at, list)) if at.elapsed() < Duration::from_secs(60) => list.clone(),
+        _ => {
+            let body = https_get(
+                "https://backend.beammp.com/servers-info",
+                timeout.max(Duration::from_secs(10)),
+                32 << 20,
+            )?;
+            let list = Arc::new(json(&body)?);
+            *cached = Some((Instant::now(), list.clone()));
+            list
+        }
+    };
+    drop(cached);
+    parse_beammp(&list, &ip.to_string(), port).map(|s| (s, meta(start.elapsed())))
+}
+
+pub fn parse_beammp(v: &Value, ip: &str, port: u16) -> Result<Status, QueryError> {
+    let entry = v
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|s| text(&s["ip"]) == ip && num(&s["port"]) == u32::from(port))
+        .ok_or_else(|| QueryError::Protocol("BeamMP: server is not in the server list".into()))?;
+    let players = text(&entry["playerslist"])
+        .split(';')
+        .filter(|n| !n.is_empty())
+        .enumerate()
+        .map(|(i, n)| Player {
+            index: count(i),
+            name: n.to_string(),
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    let map = text(&entry["map"]);
+    // "/levels/west_coast_usa/info.json" → "west_coast_usa"
+    let map = map
+        .strip_prefix("/levels/")
+        .and_then(|m| m.split('/').next())
+        .map_or(map.clone(), str::to_string);
+    Ok(Status {
+        info: ServerInfo {
+            name: text(&entry["sname"]),
+            map,
+            game: "BeamMP".into(),
+            folder: "beammp".into(),
+            version: text(&entry["version"]),
+            players: count(num(&entry["players"]).max(players.len() as u32)),
+            max_players: count(num(&entry["maxplayers"])),
+            passworded: entry["password"].as_bool().unwrap_or(false),
+            server_type: b'd',
+            ..Default::default()
+        },
+        players,
+        rules: rules_from([
+            ("description".to_string(), text(&entry["sdesc"])),
+            ("tags".to_string(), text(&entry["tags"])),
+            ("location".to_string(), text(&entry["location"])),
+            ("modstotal".to_string(), text(&entry["modstotal"])),
+        ]),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,5 +474,26 @@ mod tests {
         let s = parse_stationeers(&v, "192.0.2.5", 27500).unwrap();
         assert_eq!((s.info.name.as_str(), s.info.max_players), ("Moon", 10));
         assert_eq!(strip_tags("<b>x</b> y"), "x y");
+
+        let v: Value = serde_json::from_str(r#"{"name":"Factory","max_players":8,"has_password":false,"players":["Alice","Bob"],"application_version":{"game_version":"2.1.24","build_version":87808},"tags":["coop"]}"#).unwrap();
+        let s = parse_factorio(&v).unwrap();
+        assert_eq!(
+            (s.info.name.as_str(), s.info.players, s.info.max_players),
+            ("Factory", 2, 8)
+        );
+        assert_eq!(
+            (s.info.version.as_str(), s.players[1].name.as_str()),
+            ("2.1.24.87808", "Bob")
+        );
+        assert!(parse_factorio(&serde_json::json!({"message":"x"})).is_err());
+
+        let v: Value = serde_json::from_str(r#"[{"ip":"192.0.2.9","port":"30814","sname":"Other"},{"ip":"192.0.2.9","port":30855,"sname":"Coast","map":"/levels/west_coast_usa/info.json","players":"2","maxplayers":16,"playerslist":"Alice;Bob;","password":true,"version":"3.9.3"}]"#).unwrap();
+        let s = parse_beammp(&v, "192.0.2.9", 30855).unwrap();
+        assert_eq!(
+            (s.info.name.as_str(), s.info.map.as_str(), s.info.players),
+            ("Coast", "west_coast_usa", 2)
+        );
+        assert!(s.info.passworded && s.players[1].name == "Bob");
+        assert!(parse_beammp(&v, "192.0.2.9", 1).is_err());
     }
 }

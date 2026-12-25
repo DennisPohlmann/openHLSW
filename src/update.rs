@@ -13,9 +13,9 @@
 //! file the release has for every package.
 
 use std::path::Path;
-use std::process::Command;
 use std::sync::OnceLock;
 
+use openhlsw::query::http::curl;
 use serde::Deserialize;
 
 /// The program's own version (also shown in the title bar).
@@ -146,19 +146,6 @@ fn release_tag(json: &[u8]) -> Option<String> {
     release_info(json).map(|l| l.tag)
 }
 
-/// `curl` without a console window on Windows.
-fn curl() -> Command {
-    #[allow(unused_mut)]
-    let mut cmd = Command::new("curl");
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    cmd
-}
-
 /// Asks GitHub for the latest release (blocking, at most about 5 s).
 pub fn latest_release(homepage: &str) -> Result<Latest, String> {
     let url = api_url(homepage).ok_or("no GitHub homepage")?;
@@ -257,7 +244,7 @@ fn installed_by_msi() -> bool {
     };
     // shortcut: reg.exe prints in the OEM code page, so a folder with non-ASCII letters may
     // not match and the portable .zip is offered instead; read the registry directly if needed.
-    let Ok(out) = Command::new("reg")
+    let Ok(out) = std::process::Command::new("reg")
         .args(["query", r"HKLM\Software\openHLSW", "/v", "InstallDir"])
         .creation_flags(CREATE_NO_WINDOW)
         .output()

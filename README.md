@@ -14,12 +14,14 @@ Linux, macOS and FreeBSD, written in Rust. One native binary, no runtime needed.
 - **Source (SRCDS)**: CS:S, CS:GO, CS2, TF2, HL2:DM, GMod, L4D and other Source games
 - **Half-Life 1 / GoldSrc (HLDS)**: CS 1.6, Condition Zero, DoD, TFC, NS, TS and other mods
 - **Every other game of HLSW's list and of [GameQ](https://github.com/Austinb/GameQ)'s list**
-  (queries only, about 180 games): GameSpy 1 / 2 / 3 (Battlefield 1942 / 2 / 2142, Unreal
+  (queries only, about 190 games): GameSpy 1 / 2 / 3 (Battlefield 1942 / 2 / 2142, Unreal
   Tournament, ArmA, Crysis, Halo …), Unreal 2 (UT2004, Killing Floor), Quake 1 / 2 / 3 (Call
   of Duty, Enemy Territory, Urban Terror, Warsow …), Doom 3, Frostbite (Battlefield Bad
   Company 2, 3, 4, Hardline), All-Seeing Eye (MTA, Far Cry, Soldat), Minecraft (Java and
   Bedrock), SA-MP, FiveM / RedM, Terraria (TShock), Teeworlds, OpenTTD, TeamSpeak 2 / 3,
-  Ventrilo, Mumble and more; Valve games with an own query port (ARK, Squad, Rust …)
+  Ventrilo, Mumble, Factorio, Satisfactory, SCUM, BeamMP, Hytale (HytaleONE plugin) and more;
+  Valve games with an own query port (ARK, Squad, Rust, Enshrouded, Arma Reforger, Euro /
+  American Truck Simulator …)
 
 What changed between versions: [CHANGELOG.md](CHANGELOG.md).
 
@@ -288,6 +290,11 @@ services are gone), Metamod plugin management.
   itself (servers ban addresses after a few failed logins).
 - **Location** of servers and players comes from ip-api.com (cached, local addresses are not
   looked up); it can be switched off in Settings → Misc.
+- **Game server lists**: a few games are not asked directly but looked up in a public list,
+  and only for servers of that game in your list: Stationeers (its server list), Factorio
+  (`multiplayer.factorio.com`), BeamMP (`backend.beammp.com`, fetched at most once a minute)
+  and SCUM (its master server proxy, TCP 405). Factorio and BeamMP go over HTTPS with the
+  system's `curl`; the address of the server is part of the Factorio request.
 - **Update check**: at start openHLSW asks GitHub in the background for the latest release
   (with the system's `curl`; nothing else is sent). If it is newer, a small window offers
   **Download now** and the download page; "Don't remind me about this version" skips that release. Without
@@ -460,7 +467,7 @@ mapping it to the translation. Missing entries fall back to English; `cargo test
 [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 **Ideas for later**: ARK: Survival Ascended (needs an Epic login), GTA Network / RAGE MP
-(their server lists need HTTPS), system tray, View Manager.
+(their servers are only listed on a third-party site), system tray, View Manager.
 
 ## License
 

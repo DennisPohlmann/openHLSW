@@ -151,6 +151,9 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Minecraft Bedrock | Minecraft: Bedrock Edition | UDP RakNet ping on 19132 |
 | CitizenFX | FiveM, RedM | UDP and **TCP** on 30120 (`/players.json`) |
 | HTTP | Terraria (TShock), Eco, Stationeers | TShock: its REST API (`/v2/server/status`) on game port + 101 or 7878; Eco: web server on game port + 1; Stationeers: the server must be in the game's public server list |
+| HTTPS (via the system's `curl`) | Factorio, BeamMP | the server must be in the game's public server list (Factorio: `multiplayer.factorio.com`, BeamMP: `backend.beammp.com`, fetched at most once a minute) |
+| SCUM | SCUM | the server is looked up in the list of SCUM's master server (TCP port 405); the game server itself is not asked |
+| Satisfactory, Hytale | Satisfactory, Hytale (HytaleONE plugin) | UDP on the game port (Satisfactory 7777: name, version and state, no player count, which needs the server's API token; Hytale 5520: only with the HytaleONE query plugin on the server) |
 | others | SA-MP, Teeworlds, OpenTTD, CS2D, Tribes 2, Savage, Ventrilo, Mafia mods, Tibia, StarMade | see table; Mafia mods: UDP game port + 1; Tibia / StarMade: TCP |
 | Shockvoice | Shockvoice | no query: openHLSW only checks that the TCP port answers |
 
@@ -170,10 +173,12 @@ UDP on the game port; "maybe" = see *RCON* above;
 | America's Army 3 | Valve A2S | 8777 | game port + 18243 | UDP | no, choose it in the list | no (own query port) |
 | America's Army: Operations | GameSpy 2/3 | (enter it) | **enter it**: `ip:gameport:queryport` | UDP | yes | no |
 | America's Army: Proving Grounds | Valve A2S | 8777 | game port + 18243 | UDP | no, choose it in the list | no (own query port) |
+| American Truck Simulator | Valve A2S | 27015 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | ARK: Survival Evolved | Valve A2S | 7777 | game port + 19238 | UDP | no, choose it in the list | no (own query port) |
 | ARMA 2 | GameSpy 2/3 | (enter it) | 2303 | UDP | yes | no |
 | ARMA 2: Operation Arrowhead | GameSpy 2/3 | (enter it) | 2303 | UDP | yes | no |
 | Arma 3 | Valve A2S | 2302 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
+| Arma Reforger | Valve A2S | 2001 | 17777 | UDP | no, choose it in the list | no (own query port) |
 | Armed Assault | GameSpy 2/3 | (enter it) | 2303 | UDP | no, choose it in the list | no |
 | Atlas | Valve A2S | 5761 | game port + 51800 | UDP | no, choose it in the list | no (own query port) |
 | Avorion | Valve A2S | 27000 | game port | UDP | yes | maybe, see RCON |
@@ -187,6 +192,7 @@ UDP on the game port; "maybe" = see *RCON* above;
 | Battlefield Hardline | Frostbite admin port | 25200 | 48888, game port + 22000, 47200, game port | TCP | no, choose it in the list | no |
 | Battlefield Vietnam | GameSpy 2/3 | (enter it) | 22000 | UDP | yes | no |
 | Battlefield: Bad Company 2 | Frostbite admin port | 19567 | 48888, game port + 22000, 47200, game port | TCP | no, choose it in the list | no |
+| BeamMP (BeamNG.drive) | BeamMP public server list | (enter it) | none: the server is looked up in BeamMP's public server list | TCP (HTTPS, via curl) | no, choose it in the list | no |
 | Black Mesa | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | Brink | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | C&C Renegade | GameSpy 1 | (enter it) | 25300, then game port + 1, + 10, game port | UDP | yes | no |
@@ -225,8 +231,11 @@ UDP on the game port; "maybe" = see *RCON* above;
 | Elite Force II | Quake 3 | (enter it) | game port | UDP | yes | yes, Quake RCON |
 | Empyrion - Galactic Survival | Valve A2S | 30000 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | Enemy Territory: Quake Wars | Doom 3 | 27733 | game port, 27733 | UDP | yes | no |
+| Enshrouded | Valve A2S | 15636 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
+| Euro Truck Simulator 2 | Valve A2S | 27015 | game port + 1 | UDP | no, choose it in the list | no (own query port) |
 | F.E.A.R. | GameSpy 2/3 | (enter it) | 27888 | UDP | yes | no |
 | F.E.A.R. Perseus Mandate | GameSpy 2/3 | (enter it) | 27890 | UDP | yes | no |
+| Factorio | Factorio public server list | 34197 | none: the server is looked up in Factorio's public server list | TCP (HTTPS, via curl) | no, choose it in the list | no |
 | Far Cry | All-Seeing Eye | 49001 | game port + 123, game port | UDP | yes | no |
 | Fistful of Frags | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | FiveM (GTA V) | CitizenFX | 30120 | game port (UDP getinfo, TCP /players.json) | UDP + TCP (HTTP) | no, choose it in the list | no |
@@ -243,6 +252,7 @@ UDP on the game port; "maybe" = see *RCON* above;
 | Hell Let Loose | Valve A2S | 27015 | game port + 15 | UDP | no, choose it in the list | no (own query port) |
 | Hidden & Dangerous 2 | GameSpy 2/3 | 11001 | game port + 3 | UDP | yes | no |
 | Hurtworld | Valve A2S | 12871 | game port | UDP | yes | maybe, see RCON |
+| Hytale (HytaleONE plugin) | HytaleONE plugin | 5520 | game port | UDP | no, choose it in the list | no |
 | Insurgency | Valve A2S | 27015 | game port | UDP | yes | maybe, see RCON |
 | Insurgency: Sandstorm | Valve A2S | 27102 | game port + 29 | UDP | no, choose it in the list | no (own query port) |
 | ioQuake3 | Quake 3 | 27960 | game port | UDP | yes | yes, Quake RCON |
@@ -306,7 +316,9 @@ UDP on the game port; "maybe" = see *RCON* above;
 | Rust | Valve A2S | 28015 | game port | UDP | yes | maybe, see RCON |
 | S.T.A.L.K.E.R. - Shadow of Chernobyl | GameSpy 2/3 | (enter it) | 5447 | UDP | yes | no |
 | San Andreas Multiplayer (SA-MP) | SA-MP / open.mp | 7777 | game port | UDP | no, choose it in the list | no |
+| Satisfactory | Satisfactory lightweight query | 7777 | game port | UDP | no, choose it in the list | no |
 | Savage: The Battle For Newerth | Savage | 11235 | game port | UDP | yes | no |
+| SCUM | SCUM master server list | (enter it) | none: the server is looked up in the list of SCUM's master server (TCP 405) | TCP | no, choose it in the list | no |
 | Serious Sam: The First Encounter | GameSpy 1 | (enter it) | game port + 1, + 10, game port | UDP | yes | no |
 | Serious Sam: The Second Encounter | GameSpy 1 | (enter it) | game port + 1, + 10, game port | UDP | yes | no |
 | Shockvoice (v0.9.5+) | reachability only | 5150 | game port (TCP connect only) | TCP | yes | no |

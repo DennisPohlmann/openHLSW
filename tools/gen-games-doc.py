@@ -44,6 +44,11 @@ P={
  'TShock':("TShock REST API","TCP (HTTP)","game port + 101, 7878, game port"),
  'Eco':("Eco web server","TCP (HTTP)","game port + 1, game port"),
  'Stationeers':("Stationeers public server list","TCP (HTTP)","none: the server is looked up in the game's public server list"),
+ 'Satisfactory':("Satisfactory lightweight query","UDP","game port"),
+ 'Factorio':("Factorio public server list","TCP (HTTPS, via curl)","none: the server is looked up in Factorio's public server list"),
+ 'BeamMp':("BeamMP public server list","TCP (HTTPS, via curl)","none: the server is looked up in BeamMP's public server list"),
+ 'Scum':("SCUM master server list","TCP","none: the server is looked up in the list of SCUM's master server (TCP 405)"),
+ 'HytaleOne':("HytaleONE plugin","UDP","game port"),
 }
 SPECIAL={'BF1942':"23000",'CCR':"25300",'_Custom:Vietcong':"game port + 10000",'ROO':"game port + 10",'RO':"game port + 10",'AvP2':"game port"}
 def qrule(g):
