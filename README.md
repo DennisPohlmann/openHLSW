@@ -140,7 +140,7 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   default). Import JSON, CSV (semicolon separated, first row names the columns, `address`
   required, empty values as `""`) or a text list; the import wizard shows the format and
   lets you pick the fields, the target list and whether existing servers are updated.
-- Columns like HLSW: flag, name with game icon (and a key for servers with a password), game,
+- Columns like HLSW: flag, name with game icon (and a key, gold for servers with a password, grey without), game,
   map, players, ping (current + average), version, location and provider, add-ons (MM:S,
   SourceMod, AMXX, …), anti-cheat, limits, comment. Double-click a header to fit a column, right-click to show / hide columns.
   Right-click any list header (servers, players, rules, bans, maps, chat, …) to fit the column

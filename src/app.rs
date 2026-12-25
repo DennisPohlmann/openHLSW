@@ -9324,7 +9324,7 @@ fn server_table(
                             Col::Address => (s.address.to_string(), 0.0),
                             Col::Name => (
                                 info.map(|i| i.name.clone()).unwrap_or_default(),
-                                16.0 + spacing + KEY_SLOT + spacing,
+                                16.0 + KEY_GAP + KEY_SLOT + KEY_GAP,
                             ),
                             Col::Game => (s.game_short(), 0.0),
                             Col::Map => (info.map(|i| i.map.clone()).unwrap_or_default(), 0.0),
@@ -9464,6 +9464,7 @@ fn server_table(
                                         bg,
                                     );
                                 }
+                                ui.spacing_mut().item_spacing.x = KEY_GAP;
                                 // Quake 3, Unreal, TeamSpeak …: the icon of the chosen game.
                                 if let (Some(icons), Some(icon)) = (opts.game_icons, s.icon_key()) {
                                     icons.show(ui, icon, 16.0);
@@ -9472,10 +9473,13 @@ fn server_table(
                                 // need a password to join, like HLSW.
                                 let (slot, response) =
                                     ui.allocate_exact_size(egui::vec2(KEY_SLOT, 16.0), Sense::hover());
-                                if info.is_some_and(|i| i.passworded) {
-                                    draw_key(ui.painter(), slot);
-                                    response.on_hover_text(tr!("With password"));
-                                }
+                                let passworded = info.is_some_and(|i| i.passworded);
+                                draw_key(ui.painter(), slot, passworded);
+                                response.on_hover_text(if passworded {
+                                    tr!("With password")
+                                } else {
+                                    tr!("Without password")
+                                });
                                 let mut name =
                                     RichText::new(info.map(|i| i.name.clone()).unwrap_or_default());
                                 if let (Some(c), false) = (red, sel) {
@@ -10082,18 +10086,31 @@ impl InfoCopy {
 }
 
 /// Width of the key column in the server list's Name cells (room for the key on every row).
-const KEY_SLOT: f32 = 20.0;
+const KEY_SLOT: f32 = 18.0;
+/// Gap between game icon, key and server name in the Name cells.
+const KEY_GAP: f32 = 3.0;
 
 /// HLSW's gold key of password-protected servers: the bow at the top right, the blade with
 /// its teeth towards the bottom left, 18 px tall like HLSW's, centred on the cell `slot`.
-fn draw_key(painter: &egui::Painter, slot: egui::Rect) {
+/// Without a password the key stays, greyed out, so every row shows the same symbol.
+fn draw_key(painter: &egui::Painter, slot: egui::Rect, passworded: bool) {
     let side = 18.0_f32.min(slot.width());
     let s = side / 16.0;
     let origin = slot.center() - egui::vec2(side, side) / 2.0;
     let at = |x: f32, y: f32| origin + egui::vec2(x * s, y * s);
-    let outline = Color32::from_rgb(0xC4, 0x7A, 0x12);
-    let gold = Color32::from_rgb(0xF6, 0xC7, 0x3C);
-    let light = Color32::from_rgb(0xFF, 0xEC, 0x9A);
+    let (outline, gold, light) = if passworded {
+        (
+            Color32::from_rgb(0xC4, 0x7A, 0x12),
+            Color32::from_rgb(0xF6, 0xC7, 0x3C),
+            Color32::from_rgb(0xFF, 0xEC, 0x9A),
+        )
+    } else if painter.ctx().theme() == egui::Theme::Dark {
+        // Half transparent on dark backgrounds, so the grey key stays well behind the gold one.
+        let dim = |g: u8| Color32::from_gray(g).gamma_multiply(0.35);
+        (dim(0x9C), dim(0xC4), dim(0xDC))
+    } else {
+        (Color32::from_gray(0x9C), Color32::from_gray(0xC4), Color32::from_gray(0xDC))
+    };
     let blade = [at(8.6, 7.4), at(2.4, 13.6)];
     let teeth = [[at(4.4, 11.6), at(6.2, 13.4)], [at(2.9, 13.1), at(4.3, 14.5)]];
     // Outline first, then the gold over it.
