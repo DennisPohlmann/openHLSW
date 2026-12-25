@@ -8844,6 +8844,7 @@ pub(crate) fn styled_table<'a>(ui: &'a mut Ui, id: &str) -> ListTable<'a> {
     // header cells count themselves (see [`header_cell`]).
     let (reset, fit_all, reset_column, fit_column, widths) = ui.ctx().data_mut(|d| {
         d.insert_temp(egui::Id::unique("current_table"), id.to_owned());
+        d.insert_temp(egui::Id::unique("table_clip"), ui.clip_rect());
         d.insert_temp(egui::Id::unique("header_column"), 0usize);
         (
             d.remove_temp::<bool>(egui::Id::unique(("reset_columns", id)))
@@ -8993,18 +8994,28 @@ fn fit_all_pending(ui: &Ui, table: &str) -> bool {
 /// Header cell; returns the response of the whole cell (click = sort, double click = auto-size).
 pub(crate) fn header_cell(ui: &mut Ui, p: &Palette, add: impl FnOnce(&mut Ui)) -> egui::Response {
     // Cover the gaps between the cells, but never the list frame (first / last column).
-    let rect = ui
-        .max_rect()
-        .expand2(egui::vec2(3.0, 0.0))
-        .intersect(ui.clip_rect());
+    // Clipped columns clip their cell UI to the cell itself, so paint with the table's clip
+    // rect: otherwise the gaps stay empty and the separator sits half a gap left of the
+    // resize handle.
+    let cell = ui.max_rect();
+    let half_gap = ui.spacing().item_spacing.x / 2.0;
+    let table_clip = ui
+        .ctx()
+        .data(|d| d.get_temp::<egui::Rect>(egui::Id::unique("table_clip")))
+        .unwrap_or_else(|| ui.clip_rect());
+    let mut painter = ui.painter().clone();
+    painter.set_clip_rect(table_clip);
+    let rect = cell
+        .expand2(egui::vec2(half_gap, 0.0))
+        .intersect(table_clip);
     let response = ui.interact(
         ui.max_rect(),
         ui.scope_id().with("header_cell"),
         Sense::click(),
     );
     // Which column this is (for the header menu) and how wide it is now, see [`styled_table`].
-    let width = ui.max_rect().width();
-    ui.ctx().data_mut(|d| {
+    let width = cell.width();
+    let col = ui.ctx().data_mut(|d| {
         let col = d
             .get_temp::<usize>(egui::Id::unique("header_column"))
             .unwrap_or(0);
@@ -9018,14 +9029,20 @@ pub(crate) fn header_cell(ui: &mut Ui, p: &Palette, add: impl FnOnce(&mut Ui)) -
             widths.truncate(col);
             widths.push(width);
         }
+        col
     });
-    ui.painter().rect_filled(rect, 0.0, p.header_bg);
-    ui.painter().vline(
-        rect.right() - 0.5,
-        rect.y_range(),
-        Stroke::new(1.0, p.header_border),
-    );
-    ui.painter().hline(
+    painter.rect_filled(rect, 0.0, p.header_bg);
+    let line = |x: f32| painter.vline(x, rect.y_range(), Stroke::new(1.0, p.header_border));
+    // The separator to the previous column, exactly on its resize handle; drawn by this
+    // cell because its background covers that spot.
+    if col > 0 {
+        line(cell.left() - half_gap);
+    }
+    // The last column ends at the list frame.
+    if rect.right() < cell.right() + half_gap {
+        line(rect.right() - 0.5);
+    }
+    painter.hline(
         rect.x_range(),
         rect.bottom() - 0.5,
         Stroke::new(1.0, p.header_border),
@@ -13681,6 +13698,63 @@ mod tests {
         });
         out.textures_delta.clear();
         widths
+    }
+
+    /// The header separator of a clipped column sits on its resize handle (in the middle of
+    /// the gap to the next column) and the header background covers that gap.
+    #[test]
+    fn header_separator_on_resize_handle() {
+        let ctx = egui::Context::default();
+        let p = Theme::default().palette();
+        let mut edge = 0.0;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            styled_table(ui, "test_sep")
+                .column(Column::initial(100.0).clip(true))
+                .column(Column::remainder())
+                .header(HEADER_HEIGHT, |mut h| {
+                    h.col(|ui| {
+                        edge = ui.max_rect().right() + ui.spacing().item_spacing.x / 2.0;
+                        plain_header(ui, &p, "A");
+                    });
+                    h.col(|ui| {
+                        plain_header(ui, &p, "B");
+                    });
+                })
+                .body(|_| {});
+        });
+        out.textures_delta.clear();
+        // Index of the last background covering the handle and of the separator on it.
+        let (mut bg, mut sep) = (None, None);
+        for (i, clipped) in out.shapes.iter().enumerate() {
+            match &clipped.shape {
+                egui::Shape::LineSegment { points, stroke }
+                    if stroke.color == p.header_border
+                        && points[0].x == edge
+                        && points[1].x == edge =>
+                {
+                    sep = Some(i);
+                }
+                egui::Shape::Rect(r)
+                    if r.fill == p.header_bg
+                        && clipped.clip_rect.contains_rect(r.rect)
+                        && r.rect.left() <= edge
+                        && r.rect.right() >= edge =>
+                {
+                    bg = Some(i);
+                }
+                _ => {}
+            }
+        }
+        let bg = bg.expect("header background leaves the gap empty");
+        let sep = sep.expect("no separator on the resize handle");
+        assert!(sep > bg, "separator painted over by the next header cell");
     }
 
     #[test]
