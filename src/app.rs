@@ -406,7 +406,7 @@ impl Server {
             .iter()
             .flatten()
             .fold((0u32, 0u32), |(s, n), &p| (s + p, n + 1));
-        (n > 0).then(|| sum as f32 / n as f32)
+        (n > 0).then_some(sum as f32 / n as f32)
     }
 
     /// "34, Ø42.2" / "Timeout, Ø61.5" like HLSW.
