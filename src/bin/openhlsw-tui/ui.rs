@@ -591,7 +591,12 @@ fn draw_channel_tree(f: &mut Frame, app: &mut App, area: Rect, focused: bool) {
                     if let Some(ms) = p.ping {
                         extra.push_str(&format!("  {ms} ms"));
                     }
-                    Line::from(vec![Span::raw(indent), name, Span::raw(extra).dim()])
+                    Line::from(vec![
+                        Span::raw(indent),
+                        Span::raw(flag(&p.country)),
+                        name,
+                        Span::raw(extra).dim(),
+                    ])
                 }
             }
         })
@@ -599,6 +604,20 @@ fn draw_channel_tree(f: &mut Frame, app: &mut App, area: Rect, focused: bool) {
     let scroll = app.player_sel.min(lines.len().saturating_sub(1)) as u16;
     f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), inner);
     app.areas.players = area;
+}
+
+/// Flag emoji (regional indicator letters) and a space for a two-letter country code, or
+/// nothing.
+fn flag(code: &str) -> String {
+    if code.len() != 2 || !code.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return String::new();
+    }
+    let mut out: String = code
+        .bytes()
+        .filter_map(|b| char::from_u32(0x1F1E6 + u32::from(b.to_ascii_uppercase() - b'A')))
+        .collect();
+    out.push(' ');
+    out
 }
 
 fn duration(secs: f32) -> String {
@@ -1371,4 +1390,14 @@ fn draw_about(f: &mut Frame, area: Rect) {
         .block(Block::bordered().title(" About ")),
         r,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn flag_from_country_code() {
+        assert_eq!(super::flag("de"), "\u{1F1E9}\u{1F1EA} ");
+        assert_eq!(super::flag(""), "");
+        assert_eq!(super::flag("d1"), "");
+    }
 }

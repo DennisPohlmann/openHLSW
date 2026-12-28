@@ -24,6 +24,7 @@ Linux, macOS and FreeBSD, written in Rust. One native binary, no runtime needed.
   American Truck Simulator …)
 - **Voice servers** (TeamSpeak 2 / 3, Ventrilo, Mumble with the channel viewer): the details
   show the channels as a tree with the users in them, in place of the player list
+  (TeamSpeak 3: with the flag of each user's country, also without ServerQuery login)
 
 What changed between versions: [CHANGELOG.md](CHANGELOG.md).
 

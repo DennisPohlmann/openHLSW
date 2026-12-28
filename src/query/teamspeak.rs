@@ -1,5 +1,5 @@
 //! TeamSpeak 2 (TCP query port 51234: `sel <port>`, `si`, `pl`, `cl`) and TeamSpeak 3
-//! (ServerQuery, TCP port 10011: `use port=<port>`, `serverinfo`, `clientlist`,
+//! (ServerQuery, TCP port 10011: `use port=<port>`, `serverinfo`, `clientlist -country`,
 //! `channellist`). The channel list (`cl`, `channellist`) is only asked for when
 //! `channels` is set (the details of this server are shown), in the same connection.
 //! The address holds the voice port; the query port is the usual one unless the address
@@ -185,7 +185,7 @@ pub fn query_ts3(
     ts3_command(&mut s, &mut buf, &format!("use port={voice_port}"))?;
     let rtt = start.elapsed();
     let info = ts3_command(&mut s, &mut buf, "serverinfo")?;
-    let clients = ts3_command(&mut s, &mut buf, "clientlist").unwrap_or_default();
+    let clients = ts3_command(&mut s, &mut buf, "clientlist -country").unwrap_or_default();
     let list = if channels {
         ts3_command(&mut s, &mut buf, "channellist").unwrap_or_default()
     } else {
@@ -290,6 +290,7 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
             index: count(i),
             name: ts3_get(&f, "client_nickname").to_string(),
             channel: ts3_get(&f, "cid").parse().ok(),
+            country: country_code(ts3_get(&f, "client_country")),
             ..Default::default()
         })
         .collect();
@@ -333,6 +334,15 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
         players,
         rules: rules_from(pairs),
         channels,
+    }
+}
+
+/// Two letters, else nothing (an empty `client_country` means the server does not know).
+fn country_code(v: &str) -> String {
+    if v.len() == 2 && v.bytes().all(|b| b.is_ascii_alphabetic()) {
+        v.to_ascii_lowercase()
+    } else {
+        String::new()
     }
 }
 
@@ -388,10 +398,12 @@ mod tests {
     #[test]
     fn parses_ts3() {
         let info = "virtualserver_name=My\\sTS3 virtualserver_maxclients=32 virtualserver_clientsonline=3 virtualserver_queryclientsonline=1 virtualserver_platform=Linux virtualserver_flag_password=1";
-        let cl = "clid=1 cid=1 client_database_id=1 client_nickname=Alice client_type=0|clid=2 cid=1 client_database_id=2 client_nickname=serveradmin client_type=1|clid=3 cid=2 client_database_id=3 client_nickname=Bob\\pX client_type=0";
+        let cl = "clid=1 cid=1 client_database_id=1 client_nickname=Alice client_type=0 client_country=DE|clid=2 cid=1 client_database_id=2 client_nickname=serveradmin client_type=1|clid=3 cid=2 client_database_id=3 client_nickname=Bob\\pX client_type=0";
         let ch = "cid=1 pid=0 channel_order=0 channel_name=Default\\sChannel total_clients=2|cid=2 pid=1 channel_order=0 channel_name=AFK total_clients=1";
         let s = parse_ts3(info, cl, ch);
         assert_eq!(s.players[1].channel, Some(2));
+        assert_eq!((s.players[0].country.as_str(), s.players[1].country.as_str()), ("de", ""));
+        assert_eq!(country_code("<b>"), "");
         assert_eq!(
             (s.channels[0].name.as_str(), s.channels[1].parent),
             ("Default Channel", 1)

@@ -116,6 +116,9 @@ pub struct Player {
     pub bot: bool,
     /// Voice servers: id of the user's [`crate::query::Channel`].
     pub channel: Option<u32>,
+    /// Country the server reports for the player, ISO code in lower case ("de"; TeamSpeak 3),
+    /// empty when unknown.
+    pub country: String,
 }
 
 #[derive(Debug, Clone, Default)]

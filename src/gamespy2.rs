@@ -234,6 +234,7 @@ fn players_from_columns(fields: &[(String, Vec<String>)], team_names: &[String])
                 team,
                 bot: get(&["aibot", "bot"], i).is_some_and(|v| v == "1"),
                 channel: None,
+                country: String::new(),
             }
         })
         .collect()

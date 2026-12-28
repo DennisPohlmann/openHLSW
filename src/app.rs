@@ -6037,7 +6037,8 @@ impl OpenHlswApp {
                 tr!("player name"),
                 s.players.len(),
             );
-            list_frame(ui, p, |ui| channel_tree_view(ui, p, s, &needle));
+            let flags = self.flags.as_ref();
+            list_frame(ui, p, |ui| channel_tree_view(ui, p, s, flags, &needle));
             return;
         }
         let rows: Vec<PlayerRow> = s
@@ -11892,7 +11893,7 @@ fn rcon_status_text(status: &RconStatus, p: &Palette) -> RichText {
 }
 
 /// Voice servers: the channels as a tree with their users (in place of the player list).
-fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, needle: &str) {
+fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, flags: Option<&Flags>, needle: &str) {
     use openhlsw::query::{TreeRow, channel_tree};
     let tree = channel_tree(&s.channels, &s.players);
     // Rows of exactly ROW_HEIGHT, so only the visible ones are laid out (`show_rows`).
@@ -11914,6 +11915,14 @@ fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, needle: &str) {
                             let pl = &s.players[i];
                             let hit = needle.is_empty() || pl.name.to_lowercase().contains(needle);
                             let color = if hit { p.text } else { p.disabled_text };
+                            // Flag of the user's country (TeamSpeak 3), a gap of its size else.
+                            match flags.filter(|f| f.has(&pl.country)) {
+                                Some(f) => {
+                                    f.show(ui, &pl.country, 11.0)
+                                        .on_hover_text(pl.country.to_uppercase());
+                                }
+                                None => ui.add_space(16.5),
+                            }
                             ui.label(RichText::new(&pl.name).color(color));
                             // TeamSpeak 3's clientlist has neither time nor ping.
                             let time = (pl.duration > 0.0).then(|| format_duration(pl.duration));
