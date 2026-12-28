@@ -1101,7 +1101,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "Minecraft",
         name: "Minecraft",
-        icon: "Generic",
+        icon: "Minecraft",
         protocol: Protocol::Minecraft,
         not_detectable: true,
         default_query_port: 0,
@@ -1111,7 +1111,7 @@ pub const GAMES: &[Game] = &[
     Game {
         key: "MinecraftBE",
         name: "Minecraft: Bedrock Edition",
-        icon: "Generic",
+        icon: "Minecraft",
         protocol: Protocol::Raknet,
         not_detectable: true,
         default_query_port: 0,

@@ -19,5 +19,8 @@ GameType_Teeworlds.ico, GameType_Soldat.ico and GameType_Mumble.ico are the icon
 these open-source projects, used under their licenses (zlib, MIT and BSD-3-Clause; the
 texts are listed below).
 
+GameType_Minecraft.ico is the Minecraft icon of the open-source launcher Prism Launcher
+(GPL-3.0). It shows the Minecraft grass block; the game and its look belong to Mojang.
+
 The icons listed with "Steam client icon" under "Source" are the icons their
 publishers show for these games in Steam. The same notice applies to them.
