@@ -11894,12 +11894,17 @@ fn rcon_status_text(status: &RconStatus, p: &Palette) -> RichText {
 /// Voice servers: the channels as a tree with their users (in place of the player list).
 fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, needle: &str) {
     use openhlsw::query::{TreeRow, channel_tree};
+    let tree = channel_tree(&s.channels, &s.players);
+    // Rows of exactly ROW_HEIGHT, so only the visible ones are laid out (`show_rows`).
+    ui.spacing_mut().item_spacing.y = 0.0;
     egui::ScrollArea::both()
         .auto_shrink(false)
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 1.0;
-            for (depth, row) in channel_tree(&s.channels, &s.players) {
-                ui.horizontal(|ui| {
+        .show_rows(ui, ROW_HEIGHT, tree.len(), |ui, range| {
+            for &(depth, row) in &tree[range] {
+                let size = egui::vec2(ui.available_width(), ROW_HEIGHT);
+                let layout = egui::Layout::left_to_right(egui::Align::Center);
+                ui.allocate_ui_with_layout(size, layout, |ui| {
+                    ui.set_height(ROW_HEIGHT);
                     ui.add_space(4.0 + depth as f32 * 16.0);
                     match row {
                         TreeRow::Channel(i) => {

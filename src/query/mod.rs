@@ -39,7 +39,7 @@ pub mod unreal2;
 pub mod ventrilo;
 mod ventrilo_tables;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::{LazyLock, Mutex};
@@ -227,16 +227,26 @@ pub enum TreeRow {
 /// The channels as a tree with their users, depth first in the server's order, as
 /// (depth, row). Users without a known channel (Ventrilo's lobby) come first.
 pub fn channel_tree(channels: &[Channel], players: &[Player]) -> Vec<(usize, TreeRow)> {
-    let known = |id: u32| channels.iter().any(|c| c.id == id);
-    let mut out: Vec<(usize, TreeRow)> = (0..players.len())
-        .filter(|&i| !players[i].channel.is_some_and(known))
-        .map(|i| (0, TreeRow::Player(i)))
-        .collect();
+    // Maps instead of scans: a server sends as many channels as fit in an answer, and the
+    // tree is built every frame.
+    let known: HashSet<u32> = channels.iter().map(|c| c.id).collect();
+    let mut users: HashMap<u32, Vec<usize>> = HashMap::new();
+    let mut out: Vec<(usize, TreeRow)> = Vec::new();
+    for (i, p) in players.iter().enumerate() {
+        match p.channel.filter(|c| known.contains(c)) {
+            Some(c) => users.entry(c).or_default().push(i),
+            None => out.push((0, TreeRow::Player(i))),
+        }
+    }
+    let mut children: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (i, c) in channels.iter().enumerate() {
+        children.entry(c.parent).or_default().push(i);
+    }
     // Each channel once: a server's broken parent links (loops) must not hang the UI.
     let mut seen = vec![false; channels.len()];
     let mut stack: Vec<(usize, usize)> = (0..channels.len())
         .rev()
-        .filter(|&i| !known(channels[i].parent))
+        .filter(|&i| !known.contains(&channels[i].parent))
         .map(|i| (0, i))
         .collect();
     while let Some((depth, i)) = stack.pop() {
@@ -245,17 +255,17 @@ pub fn channel_tree(channels: &[Channel], players: &[Player]) -> Vec<(usize, Tre
         }
         let id = channels[i].id;
         out.push((depth, TreeRow::Channel(i)));
-        out.extend(
-            (0..players.len())
-                .filter(|&p| players[p].channel == Some(id))
-                .map(|p| (depth + 1, TreeRow::Player(p))),
-        );
-        stack.extend(
-            (0..channels.len())
-                .rev()
-                .filter(|&c| channels[c].parent == id && !seen[c])
-                .map(|c| (depth + 1, c)),
-        );
+        if let Some(u) = users.get(&id) {
+            out.extend(u.iter().map(|&p| (depth + 1, TreeRow::Player(p))));
+        }
+        if let Some(c) = children.get(&id) {
+            stack.extend(
+                c.iter()
+                    .rev()
+                    .filter(|&&c| !seen[c])
+                    .map(|&c| (depth + 1, c)),
+            );
+        }
     }
     out
 }
@@ -391,6 +401,9 @@ fn query_uncached(
                     status.info.game_port = Some(target.port);
                 }
                 status.info.gamespy = true;
+                // Real voice servers have a few hundred channels; a hostile one must not
+                // flood the tree with an 8 MB channel list.
+                status.channels.truncate(MAX_CHANNELS);
                 lock(&PORTS).insert(key.clone(), (proto, port));
                 let complete = target.channels
                     || !matches!(protocol, Protocol::TeamSpeak2 | Protocol::TeamSpeak3);
@@ -601,6 +614,8 @@ pub(crate) fn tcp_send(stream: &mut TcpStream, data: &[u8]) -> Result<(), QueryE
 
 /// Most bytes one TCP answer may take (like `http.rs`).
 const TCP_MAX_ANSWER: usize = 8 << 20;
+/// Most channels kept from one voice server answer.
+const MAX_CHANNELS: usize = 5000;
 /// Longest one TCP answer may take in all (the read timeout only bounds each read).
 const TCP_ANSWER_DEADLINE: Duration = Duration::from_secs(10);
 
