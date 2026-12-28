@@ -108,6 +108,7 @@ pub fn parse(p: &[u8]) -> Option<Status> {
         info,
         players: list,
         rules: rules_from(pairs),
+        ..Default::default()
     })
 }
 

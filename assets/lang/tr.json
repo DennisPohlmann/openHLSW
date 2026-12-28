@@ -735,5 +735,6 @@
  "Icon": "Simge",
  "Game(s)": "Oyun(lar)",
  "Source": "Kaynak",
- "Crate": "Crate"
+ "Crate": "Crate",
+ "Time connected and ping": "Bağlı kalma süresi ve ping"
 }

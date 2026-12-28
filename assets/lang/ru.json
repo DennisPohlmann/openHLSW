@@ -747,5 +747,6 @@
  "Icon": "Значок",
  "Game(s)": "Игра(ы)",
  "Source": "Источник",
- "Crate": "Crate"
+ "Crate": "Crate",
+ "Time connected and ping": "Время подключения и пинг"
 }

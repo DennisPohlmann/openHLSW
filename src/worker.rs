@@ -34,6 +34,8 @@ pub enum Event {
     Players {
         id: ServerId,
         result: Result<(Vec<Player>, QueryMeta), QueryFailure>,
+        /// Voice servers: the channels the players are in.
+        channels: Vec<query::Channel>,
     },
     Rules {
         id: ServerId,
@@ -181,6 +183,8 @@ pub struct QueryTarget {
     /// No game chosen and the protocol not known yet: Valve A2S, GameSpy 2 and GameSpy 1
     /// are tried in turn.
     pub detect: bool,
+    /// The server's details are shown: voice servers also send their channel list.
+    pub details: bool,
 }
 
 /// Time for the other protocols: they may try several query ports.
@@ -201,6 +205,7 @@ pub fn spawn_query(
         protocol,
         game,
         detect,
+        details,
     } = target;
     thread::spawn(move || {
         if detect && matches!(kind, QueryKind::Info) {
@@ -208,7 +213,7 @@ pub fn spawn_query(
             return;
         }
         if !matches!(protocol, Protocol::A2s | Protocol::GameSpy2) {
-            n.send(other_protocol(id, &address, protocol, game, kind));
+            n.send(other_protocol(id, &address, protocol, game, kind, details));
             return;
         }
         let addr = address
@@ -232,6 +237,7 @@ pub fn spawn_query(
             },
             QueryKind::Players => Event::Players {
                 id,
+                channels: Vec::new(),
                 result: addr.and_then(|a| {
                     if gamespy {
                         gamespy2::query_players(a, QUERY_TIMEOUT)
@@ -286,7 +292,7 @@ fn detect_protocol(id: ServerId, address: &ServerAddress, challenge: Option<[u8;
             Protocol::GameSpy2 => gamespy2::query_info(addr, QUERY_TIMEOUT)
                 .map(|(info, meta)| (Box::new(info), meta, addr))
                 .map_err(|e| e.to_string()),
-            _ => match other_protocol(id, address, protocol, "", QueryKind::Info) {
+            _ => match other_protocol(id, address, protocol, "", QueryKind::Info, false) {
                 Event::Info { result, .. } => result.map_err(|e| e.message),
                 _ => continue,
             },
@@ -322,12 +328,14 @@ fn other_protocol(
     protocol: Protocol,
     game: &str,
     kind: QueryKind,
+    details: bool,
 ) -> Event {
     let target = query::Target {
         host: address.host.clone(),
         port: address.port,
         query_port: address.query_port,
         game: game.to_string(),
+        channels: details,
     };
     // Not `unreachable`: several ports may be tried, and closed ones answer with ICMP.
     let result = query::query(protocol, &target, OTHER_TIMEOUT)
@@ -347,10 +355,17 @@ fn other_protocol(
                 Ok((Box::new(status.info), meta, game_addr))
             }),
         },
-        QueryKind::Players => Event::Players {
-            id,
-            result: result.map(|(status, meta)| (status.players, meta)),
-        },
+        QueryKind::Players => {
+            let channels = result
+                .as_ref()
+                .map(|(s, _)| s.channels.clone())
+                .unwrap_or_default();
+            Event::Players {
+                id,
+                result: result.map(|(status, meta)| (status.players, meta)),
+                channels,
+            }
+        }
         QueryKind::Rules => Event::Rules {
             id,
             result: result.map(|(status, meta)| (status.rules, meta)),

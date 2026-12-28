@@ -114,6 +114,8 @@ pub struct Player {
     pub skill: Option<i32>,
     pub team: String,
     pub bot: bool,
+    /// Voice servers: id of the user's [`crate::query::Channel`].
+    pub channel: Option<u32>,
 }
 
 #[derive(Debug, Clone, Default)]

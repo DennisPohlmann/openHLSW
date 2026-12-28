@@ -140,6 +140,7 @@ pub fn parse_m2mp(d: &[u8]) -> Option<Status> {
         },
         players: list,
         rules: Vec::new(),
+        ..Default::default()
     })
 }
 

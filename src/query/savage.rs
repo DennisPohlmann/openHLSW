@@ -93,6 +93,7 @@ pub fn from_fields(pairs: Vec<(String, String)>) -> Status {
         info,
         players,
         rules: rules_from(pairs.into_iter().filter(|(k, _)| k != "players")),
+        ..Default::default()
     }
 }
 

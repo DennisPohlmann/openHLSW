@@ -742,5 +742,6 @@
  "Icon": "Kuvake",
  "Game(s)": "Peli(t)",
  "Source": "Lähde",
- "Crate": "Crate"
+ "Crate": "Crate",
+ "Time connected and ping": "Yhteysaika ja ping"
 }

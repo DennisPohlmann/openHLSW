@@ -723,5 +723,6 @@
  "Game(s)": "Spel",
  "Source": "Källa",
  "Crate": "Crate",
- "Version": "Version"
+ "Version": "Version",
+ "Time connected and ping": "Tid ansluten och ping"
 }

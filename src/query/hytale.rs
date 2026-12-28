@@ -86,6 +86,7 @@ pub fn parse(p: &[u8]) -> Option<Status> {
             ("motd".to_string(), motd),
             ("protocol".to_string(), protocol.to_string()),
         ]),
+        ..Default::default()
     })
 }
 

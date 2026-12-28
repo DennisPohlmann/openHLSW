@@ -101,6 +101,7 @@ pub fn parse_info(p: &[u8]) -> Option<Status> {
         info,
         players: list,
         rules,
+        ..Default::default()
     })
 }
 

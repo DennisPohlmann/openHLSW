@@ -185,6 +185,7 @@ pub fn parse_tshock(v: &Value) -> Result<Status, QueryError> {
         },
         players,
         rules: rules_from(rules),
+        ..Default::default()
     })
 }
 
@@ -237,6 +238,7 @@ pub fn parse_eco(v: &Value) -> Result<Status, QueryError> {
         },
         players: Vec::new(),
         rules: rules_from(rules),
+        ..Default::default()
     })
 }
 
@@ -288,6 +290,7 @@ pub fn parse_stationeers(v: &Value, ip: &str, port: u16) -> Result<Status, Query
             ("uptime".to_string(), text(&entry["UpTime"])),
             ("type".to_string(), text(&entry["Type"])),
         ]),
+        ..Default::default()
     })
 }
 
@@ -366,6 +369,7 @@ pub fn parse_factorio(v: &Value) -> Result<Status, QueryError> {
                 text(&v["game_time_elapsed"]),
             ),
         ]),
+        ..Default::default()
     })
 }
 
@@ -443,6 +447,7 @@ pub fn parse_beammp(v: &Value, ip: &str, port: u16) -> Result<Status, QueryError
             ("location".to_string(), text(&entry["location"])),
             ("modstotal".to_string(), text(&entry["modstotal"])),
         ]),
+        ..Default::default()
     })
 }
 

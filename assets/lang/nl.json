@@ -710,5 +710,6 @@
  "Icon": "Pictogram",
  "Game(s)": "Spel(len)",
  "Source": "Herkomst",
- "Crate": "Crate"
+ "Crate": "Crate",
+ "Time connected and ping": "Verbindingstijd en ping"
 }

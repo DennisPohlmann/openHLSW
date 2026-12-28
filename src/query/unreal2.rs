@@ -30,6 +30,7 @@ pub fn query(addr: SocketAddr, timeout: Duration) -> Result<(Status, QueryMeta),
             info,
             players,
             rules,
+            ..Default::default()
         },
         meta(rtt),
     ))

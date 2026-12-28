@@ -708,5 +708,6 @@
  "Game(s)": "Spil",
  "Source": "Kilde",
  "Crate": "Crate",
- "Version": "Version"
+ "Version": "Version",
+ "Time connected and ping": "Tid forbundet og ping"
 }

@@ -145,6 +145,7 @@ pub fn from_fields(fields: Vec<(String, String)>) -> Status {
         info,
         players,
         rules,
+        ..Default::default()
     }
 }
 

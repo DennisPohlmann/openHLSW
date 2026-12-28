@@ -719,5 +719,6 @@
  "Game(s)": "Jeu(x)",
  "Source": "Origine",
  "Crate": "Crate",
- "Version": "Version"
+ "Version": "Version",
+ "Time connected and ping": "Durée de connexion et ping"
 }

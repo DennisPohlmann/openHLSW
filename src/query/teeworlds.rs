@@ -82,6 +82,7 @@ pub fn parse(body: &[u8]) -> Option<Status> {
             ("gametype".to_string(), game_type),
             ("version".to_string(), version),
         ]),
+        ..Default::default()
     })
 }
 

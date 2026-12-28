@@ -747,5 +747,6 @@
  "Icon": "圖示",
  "Game(s)": "遊戲",
  "Source": "來源",
- "Crate": "Crate"
+ "Crate": "Crate",
+ "Time connected and ping": "連線時間與延遲"
 }

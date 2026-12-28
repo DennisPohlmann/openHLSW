@@ -25,6 +25,8 @@ pub struct Snapshot {
     pub info: ServerInfo,
     pub players: Option<Vec<Player>>,
     pub rules: Option<Vec<Rule>>,
+    /// Voice servers: the channels the players are in.
+    pub channels: Vec<query::Channel>,
     pub ping_ms: u32,
     pub challenge: Option<[u8; 4]>,
     /// Protocol found by the automatic detection (servers added without a game).
@@ -99,6 +101,8 @@ pub struct QueryJob {
     /// answer everything at once).
     pub players: bool,
     pub rules: bool,
+    /// The server is selected: voice servers also send their channel list.
+    pub channels: bool,
     pub challenge: Option<[u8; 4]>,
 }
 
@@ -175,6 +179,7 @@ fn valve(job: &QueryJob) -> Result<Snapshot, String> {
         info,
         players,
         rules,
+        channels: Vec::new(),
         ping_ms: ms(&meta),
         challenge,
         detected: None,
@@ -202,6 +207,7 @@ fn gamespy(job: &QueryJob) -> Result<Snapshot, String> {
         info,
         players,
         rules,
+        channels: Vec::new(),
         ping_ms: ms(&meta),
         challenge: None,
         detected: None,
@@ -215,6 +221,7 @@ fn other(job: &QueryJob, protocol: Protocol) -> Result<Snapshot, String> {
         port: job.address.port,
         query_port: job.address.query_port,
         game: job.game.to_string(),
+        channels: job.channels,
     };
     let (status, meta) =
         query::query(protocol, &target, OTHER_TIMEOUT).map_err(|e| e.to_string())?;
@@ -222,6 +229,7 @@ fn other(job: &QueryJob, protocol: Protocol) -> Result<Snapshot, String> {
         info: status.info,
         players: Some(status.players),
         rules: Some(status.rules),
+        channels: status.channels,
         ping_ms: ms(&meta),
         challenge: None,
         detected: None,

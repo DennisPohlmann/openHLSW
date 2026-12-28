@@ -233,6 +233,7 @@ fn players_from_columns(fields: &[(String, Vec<String>)], team_names: &[String])
                 skill: get(&["skill"], i).and_then(|v| v.parse().ok()),
                 team,
                 bot: get(&["aibot", "bot"], i).is_some_and(|v| v == "1"),
+                channel: None,
             }
         })
         .collect()

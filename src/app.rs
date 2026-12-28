@@ -146,6 +146,8 @@ struct Server {
     log_players: HashMap<String, LogPlayer>,
     state: QueryState,
     players: Vec<Player>,
+    /// Voice servers: channels for the tree in place of the player list.
+    channels: Vec<openhlsw::query::Channel>,
     rules: Vec<Rule>,
     /// In-flight queries: info, players, rules.
     busy: [bool; 3],
@@ -259,6 +261,7 @@ impl Server {
             log_players: HashMap::new(),
             state: QueryState::Unknown,
             players: Vec::new(),
+            channels: Vec::new(),
             rules: Vec::new(),
             busy: [false; 3],
             sent: [None; 3],
@@ -2463,6 +2466,7 @@ impl OpenHlswApp {
                     protocol: s.protocol(),
                     game: s.game.map_or("", |g| g.key),
                     detect: s.game.is_none() && s.detected.is_none(),
+                    details: selected || force_details,
                 },
                 kind,
                 s.challenge,
@@ -3256,7 +3260,11 @@ impl OpenHlswApp {
                         }
                     }
                 }
-                Event::Players { id, result } => {
+                Event::Players {
+                    id,
+                    result,
+                    channels,
+                } => {
                     let Some(s) = self.servers.iter_mut().find(|s| s.id == id) else {
                         continue;
                     };
@@ -3273,6 +3281,7 @@ impl OpenHlswApp {
                             } else {
                                 players
                             };
+                            s.channels = channels;
                         }
                         Err(e) => {
                             s.query_failed(e.unreachable);
@@ -6019,6 +6028,18 @@ impl OpenHlswApp {
             return;
         };
         let s = &self.servers[idx];
+        if !s.channels.is_empty() {
+            let needle = filter_bar(
+                ui,
+                p,
+                "player_filter",
+                &mut self.player_filter,
+                tr!("player name"),
+                s.players.len(),
+            );
+            list_frame(ui, p, |ui| channel_tree_view(ui, p, s, &needle));
+            return;
+        }
         let rows: Vec<PlayerRow> = s
             .players
             .iter()
@@ -11868,6 +11889,40 @@ fn rcon_status_text(status: &RconStatus, p: &Palette) -> RichText {
         RconStatus::BadPassword => RichText::new(tr!("Bad password")).color(p.red),
         RconStatus::Error(e) => RichText::new(e).color(p.red),
     }
+}
+
+/// Voice servers: the channels as a tree with their users (in place of the player list).
+fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, needle: &str) {
+    use openhlsw::query::{TreeRow, channel_tree};
+    egui::ScrollArea::both()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
+            for (depth, row) in channel_tree(&s.channels, &s.players) {
+                ui.horizontal(|ui| {
+                    ui.add_space(4.0 + depth as f32 * 16.0);
+                    match row {
+                        TreeRow::Channel(i) => {
+                            ui.label(RichText::new(&s.channels[i].name).strong().color(p.text));
+                        }
+                        TreeRow::Player(i) => {
+                            let pl = &s.players[i];
+                            let hit = needle.is_empty() || pl.name.to_lowercase().contains(needle);
+                            let color = if hit { p.text } else { p.disabled_text };
+                            ui.label(RichText::new(&pl.name).color(color));
+                            // TeamSpeak 3's clientlist has neither time nor ping.
+                            let time = (pl.duration > 0.0).then(|| format_duration(pl.duration));
+                            let ping = pl.ping.map(|ms| format!("{ms} ms"));
+                            let extra: Vec<String> = time.into_iter().chain(ping).collect();
+                            if !extra.is_empty() {
+                                ui.label(RichText::new(extra.join("  ")).color(p.weak_text))
+                                    .on_hover_text(tr!("Time connected and ping"));
+                            }
+                        }
+                    }
+                });
+            }
+        });
 }
 
 fn format_duration(seconds: f32) -> String {

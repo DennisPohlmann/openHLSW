@@ -1,12 +1,14 @@
-//! TeamSpeak 2 (TCP query port 51234: `sel <port>`, `si`, `pl`) and TeamSpeak 3
-//! (ServerQuery, TCP port 10011: `use port=<port>`, `serverinfo`, `clientlist`).
+//! TeamSpeak 2 (TCP query port 51234: `sel <port>`, `si`, `pl`, `cl`) and TeamSpeak 3
+//! (ServerQuery, TCP port 10011: `use port=<port>`, `serverinfo`, `clientlist`,
+//! `channellist`). The channel list (`cl`, `channellist`) is only asked for when
+//! `channels` is set (the details of this server are shown), in the same connection.
 //! The address holds the voice port; the query port is the usual one unless the address
 //! names it (`ip:voiceport:queryport`).
 
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
-use super::{Status, count, meta, rules_from};
+use super::{Channel, Status, count, meta, rules_from};
 use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo};
 
 // --------------------------------------------------------------------------
@@ -16,6 +18,7 @@ use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo};
 pub fn query_ts2(
     addr: SocketAddr,
     voice_port: u16,
+    channels: bool,
     timeout: Duration,
 ) -> Result<(Status, QueryMeta), QueryError> {
     let start = Instant::now();
@@ -28,8 +31,13 @@ pub fn query_ts2(
     let rtt = start.elapsed();
     let si = ts2_command(&mut s, &mut buf, "si")?;
     let pl = ts2_command(&mut s, &mut buf, "pl").unwrap_or_default();
+    let cl = if channels {
+        ts2_command(&mut s, &mut buf, "cl").unwrap_or_default()
+    } else {
+        String::new()
+    };
     let _ = super::tcp_send(&mut s, b"quit\n");
-    Ok((parse_ts2(&si, &pl), meta(rtt)))
+    Ok((parse_ts2(&si, &pl, &cl), meta(rtt)))
 }
 
 /// Sends a command; the answer ends with "OK" (or "ERROR…").
@@ -59,7 +67,28 @@ fn ts2_command(s: &mut TcpStream, buf: &mut Vec<u8>, cmd: &str) -> Result<String
         .to_string())
 }
 
-pub fn parse_ts2(si: &str, pl: &str) -> Status {
+/// Tab separated table with a header line (`pl`, `cl`): one name → value lookup per row.
+fn ts2_table(text: &str) -> Vec<Vec<(String, String)>> {
+    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
+    let fields: Vec<&str> = lines.next().unwrap_or_default().split('\t').collect();
+    lines
+        .map(|l| {
+            fields
+                .iter()
+                .zip(l.split('\t'))
+                .map(|(f, v)| (f.to_string(), v.trim_matches('"').to_string()))
+                .collect()
+        })
+        .collect()
+}
+
+fn ts2_get<'a>(row: &'a [(String, String)], name: &str) -> &'a str {
+    row.iter()
+        .find(|(k, _)| k == name)
+        .map_or("", |(_, v)| v.as_str())
+}
+
+pub fn parse_ts2(si: &str, pl: &str, cl: &str) -> Status {
     let pairs: Vec<(String, String)> = si
         .lines()
         .filter_map(|l| {
@@ -74,27 +103,27 @@ pub fn parse_ts2(si: &str, pl: &str) -> Status {
             .map(|(_, v)| v.clone())
             .unwrap_or_default()
     };
-    let mut lines = pl.lines().filter(|l| !l.trim().is_empty());
-    let fields: Vec<&str> = lines.next().unwrap_or_default().split('\t').collect();
-    let col = |row: &[&str], name: &str| {
-        fields
-            .iter()
-            .position(|f| *f == name)
-            .and_then(|i| row.get(i))
-            .map(|v| v.trim_matches('"').to_string())
-            .unwrap_or_default()
-    };
-    let players: Vec<Player> = lines
+    let players: Vec<Player> = ts2_table(pl)
+        .iter()
         .enumerate()
-        .map(|(i, l)| {
-            let row: Vec<&str> = l.split('\t').collect();
-            Player {
-                index: count(i),
-                name: col(&row, "nick"),
-                ping: col(&row, "ping").parse().ok(),
-                duration: col(&row, "logintime").parse().unwrap_or(0.0),
-                ..Default::default()
-            }
+        .map(|(i, row)| Player {
+            index: count(i),
+            name: ts2_get(row, "nick").to_string(),
+            ping: ts2_get(row, "ping").parse().ok(),
+            duration: ts2_get(row, "logintime").parse().unwrap_or(0.0),
+            channel: ts2_get(row, "c_id").parse().ok(),
+            ..Default::default()
+        })
+        .collect();
+    // Top-level channels have parent -1.
+    let channels = ts2_table(cl)
+        .iter()
+        .filter_map(|row| {
+            Some(Channel {
+                id: ts2_get(row, "id").parse().ok()?,
+                parent: ts2_get(row, "parent").parse().unwrap_or(0),
+                name: ts2_get(row, "name").to_string(),
+            })
         })
         .collect();
     let info = ServerInfo {
@@ -125,6 +154,7 @@ pub fn parse_ts2(si: &str, pl: &str) -> Status {
         info,
         players,
         rules: rules_from(pairs),
+        channels,
     }
 }
 
@@ -135,6 +165,7 @@ pub fn parse_ts2(si: &str, pl: &str) -> Status {
 pub fn query_ts3(
     addr: SocketAddr,
     voice_port: u16,
+    channels: bool,
     timeout: Duration,
 ) -> Result<(Status, QueryMeta), QueryError> {
     let start = Instant::now();
@@ -155,8 +186,13 @@ pub fn query_ts3(
     let rtt = start.elapsed();
     let info = ts3_command(&mut s, &mut buf, "serverinfo")?;
     let clients = ts3_command(&mut s, &mut buf, "clientlist").unwrap_or_default();
+    let list = if channels {
+        ts3_command(&mut s, &mut buf, "channellist").unwrap_or_default()
+    } else {
+        String::new()
+    };
     let _ = super::tcp_send(&mut s, b"quit\n");
-    Ok((parse_ts3(&info, &clients), meta(rtt)))
+    Ok((parse_ts3(&info, &clients, &list), meta(rtt)))
 }
 
 /// A banned IP gets `error id=3329 msg=connection\sfailed,\syou\sare\sbanned …` instead of
@@ -235,7 +271,7 @@ fn ts3_unescape(v: &str) -> String {
     out
 }
 
-pub fn parse_ts3(serverinfo: &str, clientlist: &str) -> Status {
+pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Status {
     let pairs = ts3_fields(serverinfo);
     let get = |k: &str| {
         pairs
@@ -252,12 +288,20 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str) -> Status {
         .enumerate()
         .map(|(i, f)| Player {
             index: count(i),
-            name: f
-                .iter()
-                .find(|(k, _)| k == "client_nickname")
-                .map(|(_, v)| v.clone())
-                .unwrap_or_default(),
+            name: ts3_get(&f, "client_nickname").to_string(),
+            channel: ts3_get(&f, "cid").parse().ok(),
             ..Default::default()
+        })
+        .collect();
+    let channels = channellist
+        .split('|')
+        .map(ts3_fields)
+        .filter_map(|f| {
+            Some(Channel {
+                id: ts3_get(&f, "cid").parse().ok()?,
+                parent: ts3_get(&f, "pid").parse().unwrap_or(0),
+                name: ts3_get(&f, "channel_name").to_string(),
+            })
         })
         .collect();
     let num = |k: &str| get(k).parse::<u32>().unwrap_or(0);
@@ -288,7 +332,15 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str) -> Status {
         info,
         players,
         rules: rules_from(pairs),
+        channels,
     }
+}
+
+fn ts3_get<'a>(fields: &'a [(String, String)], key: &str) -> &'a str {
+    fields
+        .iter()
+        .find(|(k, _)| k == key)
+        .map_or("", |(_, v)| v.as_str())
 }
 
 #[cfg(test)]
@@ -299,7 +351,19 @@ mod tests {
     fn parses_ts2() {
         let si = "server_name=My TS2\r\nserver_platform=Linux\r\nserver_currentusers=2\r\nserver_maxusers=50\r\nserver_password=0";
         let pl = "p_id\tc_id\tping\tlogintime\tnick\r\n1\t1\t40\t300\t\"Alice\"\r\n2\t1\t55\t20\t\"Bob\"";
-        let s = parse_ts2(si, pl);
+        let cl = "id\tcodec\tparent\torder\tmaxusers\tname\tflags\tpassword\ttopic\r\n1\t1\t-1\t0\t0\t\"Lobby\"\tR\t0\t\"\"\r\n2\t1\t1\t0\t0\t\"Games\"\tR\t0\t\"\"";
+        let s = parse_ts2(si, pl, cl);
+        assert_eq!(s.players[1].channel, Some(1));
+        assert_eq!(
+            s.channels[1],
+            Channel {
+                id: 2,
+                parent: 1,
+                name: "Games".into()
+            }
+        );
+        assert_eq!(s.channels[0].parent, 0);
+        assert!(parse_ts2(si, pl, "").channels.is_empty());
         assert_eq!(
             (s.info.name.as_str(), s.info.players, s.info.max_players),
             ("My TS2", 2, 50)
@@ -325,7 +389,14 @@ mod tests {
     fn parses_ts3() {
         let info = "virtualserver_name=My\\sTS3 virtualserver_maxclients=32 virtualserver_clientsonline=3 virtualserver_queryclientsonline=1 virtualserver_platform=Linux virtualserver_flag_password=1";
         let cl = "clid=1 cid=1 client_database_id=1 client_nickname=Alice client_type=0|clid=2 cid=1 client_database_id=2 client_nickname=serveradmin client_type=1|clid=3 cid=2 client_database_id=3 client_nickname=Bob\\pX client_type=0";
-        let s = parse_ts3(info, cl);
+        let ch = "cid=1 pid=0 channel_order=0 channel_name=Default\\sChannel total_clients=2|cid=2 pid=1 channel_order=0 channel_name=AFK total_clients=1";
+        let s = parse_ts3(info, cl, ch);
+        assert_eq!(s.players[1].channel, Some(2));
+        assert_eq!(
+            (s.channels[0].name.as_str(), s.channels[1].parent),
+            ("Default Channel", 1)
+        );
+        assert!(parse_ts3(info, cl, "").channels.is_empty());
         assert_eq!(
             (s.info.name.as_str(), s.info.players, s.info.max_players),
             ("My TS3", 2, 32)

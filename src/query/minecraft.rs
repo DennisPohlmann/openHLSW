@@ -156,6 +156,7 @@ pub fn parse(v: &Value) -> Status {
                 v["version"]["protocol"].as_u64().unwrap_or(0).to_string(),
             ),
         ]),
+        ..Default::default()
     }
 }
 

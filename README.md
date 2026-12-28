@@ -22,6 +22,8 @@ Linux, macOS and FreeBSD, written in Rust. One native binary, no runtime needed.
   Ventrilo, Mumble, Factorio, Satisfactory, SCUM, BeamMP, Hytale (HytaleONE plugin) and more;
   Valve games with an own query port (ARK, Squad, Rust, Enshrouded, Arma Reforger, Euro /
   American Truck Simulator …)
+- **Voice servers** (TeamSpeak 2 / 3, Ventrilo, Mumble with the channel viewer): the details
+  show the channels as a tree with the users in them, in place of the player list
 
 What changed between versions: [CHANGELOG.md](CHANGELOG.md).
 

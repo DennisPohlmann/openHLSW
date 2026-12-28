@@ -203,6 +203,61 @@ pub struct Status {
     pub info: ServerInfo,
     pub players: Vec<Player>,
     pub rules: Vec<Rule>,
+    /// Channels of a voice server (TeamSpeak, Ventrilo, Mumble); the users' channel is
+    /// [`Player::channel`].
+    pub channels: Vec<Channel>,
+}
+
+/// A channel of a voice server.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Channel {
+    pub id: u32,
+    /// Id of the channel above it; a top-level channel has an id no channel has (0).
+    pub parent: u32,
+    pub name: String,
+}
+
+/// One row of a voice server's channel tree: an index into the channels or the players.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TreeRow {
+    Channel(usize),
+    Player(usize),
+}
+
+/// The channels as a tree with their users, depth first in the server's order, as
+/// (depth, row). Users without a known channel (Ventrilo's lobby) come first.
+pub fn channel_tree(channels: &[Channel], players: &[Player]) -> Vec<(usize, TreeRow)> {
+    let known = |id: u32| channels.iter().any(|c| c.id == id);
+    let mut out: Vec<(usize, TreeRow)> = (0..players.len())
+        .filter(|&i| !players[i].channel.is_some_and(known))
+        .map(|i| (0, TreeRow::Player(i)))
+        .collect();
+    // Each channel once: a server's broken parent links (loops) must not hang the UI.
+    let mut seen = vec![false; channels.len()];
+    let mut stack: Vec<(usize, usize)> = (0..channels.len())
+        .rev()
+        .filter(|&i| !known(channels[i].parent))
+        .map(|i| (0, i))
+        .collect();
+    while let Some((depth, i)) = stack.pop() {
+        if std::mem::replace(&mut seen[i], true) {
+            continue;
+        }
+        let id = channels[i].id;
+        out.push((depth, TreeRow::Channel(i)));
+        out.extend(
+            (0..players.len())
+                .filter(|&p| players[p].channel == Some(id))
+                .map(|p| (depth + 1, TreeRow::Player(p))),
+        );
+        stack.extend(
+            (0..channels.len())
+                .rev()
+                .filter(|&c| channels[c].parent == id && !seen[c])
+                .map(|c| (depth + 1, c)),
+        );
+    }
+    out
 }
 
 /// The server to ask.
@@ -215,6 +270,9 @@ pub struct Target {
     pub query_port: Option<u16>,
     /// HLSW key of the game (picks the usual query port), e.g. "UT2004".
     pub game: String,
+    /// Also fetch the channel list where that costs an extra command (TeamSpeak): only
+    /// for the server whose details are shown.
+    pub channels: bool,
 }
 
 /// Queries `target` and returns info, players and rules. Tries the usual query ports of
@@ -232,7 +290,7 @@ pub fn query(
     );
     let ttl = match protocol {
         // ServerQuery bans an IP for minutes after a few commands too many; one answer
-        // (3 commands) every 10 s stays well below that.
+        // (3 commands, 4 with the channel list) every 10 s stays well below that.
         Protocol::TeamSpeak2 | Protocol::TeamSpeak3 => Duration::from_secs(10),
         p if p.is_tcp() => Duration::from_secs(4),
         _ => Duration::from_millis(900),
@@ -242,8 +300,9 @@ pub fn query(
     // connection (three TeamSpeak sessions at once tripped its flood protection).
     let flight = lock(&IN_FLIGHT).entry(key.clone()).or_default().clone();
     let _flight = lock(&flight);
-    if let Some((status, meta, at)) = lock(&CACHE).get(&key)
+    if let Some((status, meta, at, complete)) = lock(&CACHE).get(&key)
         && at.elapsed() < ttl
+        && (*complete || !target.channels)
     {
         return Ok((status.clone(), *meta));
     }
@@ -295,8 +354,8 @@ fn query_uncached(
             Protocol::Doom3 => doom3::query(addr, each),
             Protocol::Ase => ase::query(addr, each),
             Protocol::Frostbite => frostbite::query(addr, each),
-            Protocol::TeamSpeak2 => teamspeak::query_ts2(addr, target.port, each),
-            Protocol::TeamSpeak3 => teamspeak::query_ts3(addr, target.port, each),
+            Protocol::TeamSpeak2 => teamspeak::query_ts2(addr, target.port, target.channels, each),
+            Protocol::TeamSpeak3 => teamspeak::query_ts3(addr, target.port, target.channels, each),
             Protocol::Ventrilo => ventrilo::query(addr, each),
             Protocol::Tribes2 => tribes2::query(addr, each),
             Protocol::Savage => savage::query(addr, each),
@@ -333,7 +392,9 @@ fn query_uncached(
                 }
                 status.info.gamespy = true;
                 lock(&PORTS).insert(key.clone(), (proto, port));
-                lock(&CACHE).insert(key, (status.clone(), meta, Instant::now()));
+                let complete = target.channels
+                    || !matches!(protocol, Protocol::TeamSpeak2 | Protocol::TeamSpeak3);
+                lock(&CACHE).insert(key, (status.clone(), meta, Instant::now(), complete));
                 return Ok((status, meta));
             }
             Err(e) => last = e,
@@ -343,7 +404,8 @@ fn query_uncached(
 }
 
 type Key = (String, u16, Option<u16>, Protocol);
-type Cache = HashMap<Key, (Status, QueryMeta, Instant)>;
+/// Answer, when, and whether it has everything (also the channels asked for).
+type Cache = HashMap<Key, (Status, QueryMeta, Instant, bool)>;
 static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Default::default);
 static PORTS: LazyLock<Mutex<HashMap<Key, (Protocol, u16)>>> = LazyLock::new(Default::default);
 static FAILED: LazyLock<Mutex<HashMap<Key, (String, Instant)>>> = LazyLock::new(Default::default);
@@ -584,6 +646,7 @@ fn mumble_full(addr: SocketAddr, timeout: Duration) -> Result<(Status, QueryMeta
     if let Ok((json, _)) = mumble::query_json(viewer, timeout.min(Duration::from_millis(700))) {
         status.info.name = json.info.name;
         status.players = json.players;
+        status.channels = json.channels;
     }
     Ok((status, meta))
 }
@@ -741,6 +804,7 @@ mod tests {
             port: 9987,
             query_port: Some(port),
             game: "TS3".into(),
+            channels: false,
         };
         let threads: Vec<_> = (0..3)
             .map(|_| {
@@ -762,12 +826,43 @@ mod tests {
     }
 
     #[test]
+    fn channel_tree_nests_users_and_survives_loops() {
+        let ch = |id, parent, name: &str| Channel {
+            id,
+            parent,
+            name: name.into(),
+        };
+        let user = |channel| Player {
+            channel,
+            ..Default::default()
+        };
+        // 3 is below 1; 4 and 5 point at each other (broken server data).
+        let channels = [
+            ch(1, 0, "A"),
+            ch(2, 0, "B"),
+            ch(3, 1, "A1"),
+            ch(4, 5, "x"),
+            ch(5, 4, "y"),
+        ];
+        let players = [user(Some(3)), user(Some(0)), user(Some(1)), user(None)];
+        let (c, u) = (TreeRow::Channel, TreeRow::Player);
+        assert_eq!(
+            channel_tree(&channels, &players),
+            [(0, u(1)), (0, u(3)), (0, c(0)), (1, u(2)), (1, c(2)), (2, u(0)), (0, c(1))]
+        );
+        // Duplicate ids must not repeat a channel forever.
+        let dup = [ch(1, 0, "A"), ch(1, 1, "A again")];
+        assert_eq!(channel_tree(&dup, &[]).len(), 2);
+    }
+
+    #[test]
     fn query_port_candidates() {
         let t = |game: &str, q: Option<u16>| Target {
             host: "localhost".into(),
             port: 7777,
             query_port: q,
             game: game.into(),
+            channels: false,
         };
         assert_eq!(
             candidates(Protocol::Unreal2, &t("UT2004", None))[..3],

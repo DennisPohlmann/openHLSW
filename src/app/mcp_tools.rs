@@ -247,6 +247,7 @@ fn fetch(
                 port: address.port,
                 query_port: address.query_port,
                 game: game.to_string(),
+                channels: false,
             };
             query::query(protocol, &target, QUERY_TIMEOUT)
                 .map(|(status, _)| (status.players, status.rules))

@@ -730,5 +730,6 @@
  "Icon": "Ícono",
  "Game(s)": "Juego(s)",
  "Source": "Origen",
- "Crate": "Crate"
+ "Crate": "Crate",
+ "Time connected and ping": "Tiempo conectado y ping"
 }

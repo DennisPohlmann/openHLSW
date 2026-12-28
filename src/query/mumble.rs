@@ -6,7 +6,7 @@
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use super::{Packet, Status, count, meta, rules_from};
+use super::{Channel, Packet, Status, count, meta, rules_from};
 use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo};
 
 const IDENT: [u8; 8] = *b"oHLSWmbl";
@@ -66,8 +66,21 @@ pub fn query_json(addr: SocketAddr, timeout: Duration) -> Result<(Status, QueryM
 
 pub fn parse_json(v: &serde_json::Value) -> Option<Status> {
     let mut players = Vec::new();
-    fn walk(c: &serde_json::Value, out: &mut Vec<Player>) {
+    let mut channels = Vec::new();
+    // Ids are given in walk order (from 1), so the tree does not trust the server's ids.
+    fn walk(
+        c: &serde_json::Value,
+        parent: u32,
+        out: &mut Vec<Player>,
+        channels: &mut Vec<Channel>,
+    ) {
         let channel = c["name"].as_str().unwrap_or_default().to_string();
+        let id = channels.len() as u32 + 1;
+        channels.push(Channel {
+            id,
+            parent,
+            name: channel.clone(),
+        });
         for u in c["users"].as_array().into_iter().flatten() {
             out.push(Player {
                 index: count(out.len()),
@@ -75,14 +88,15 @@ pub fn parse_json(v: &serde_json::Value) -> Option<Status> {
                 team: channel.clone(),
                 ping: u["tcpPing"].as_f64().map(|p| p as u32),
                 duration: u["onlinesecs"].as_f64().unwrap_or(0.0) as f32,
+                channel: Some(id),
                 ..Default::default()
             });
         }
         for sub in c["channels"].as_array().into_iter().flatten() {
-            walk(sub, out);
+            walk(sub, id, out, channels);
         }
     }
-    walk(v.get("root")?, &mut players);
+    walk(v.get("root")?, 0, &mut players, &mut channels);
     let name = v["name"].as_str().unwrap_or("Mumble").to_string();
     let max = v["x_gtmurmur_max_users"].as_u64().unwrap_or(0);
     Some(Status {
@@ -96,6 +110,7 @@ pub fn parse_json(v: &serde_json::Value) -> Option<Status> {
         },
         players,
         rules: Vec::new(),
+        channels,
     })
 }
 
@@ -126,5 +141,10 @@ mod tests {
             (s.players[1].name.as_str(), s.players[1].team.as_str()),
             ("Bob", "Games")
         );
+        assert_eq!(
+            (s.channels[1].name.as_str(), s.channels[1].parent),
+            ("Games", 1)
+        );
+        assert_eq!(s.players[1].channel, Some(2));
     }
 }

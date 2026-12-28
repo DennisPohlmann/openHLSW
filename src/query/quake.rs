@@ -130,6 +130,7 @@ pub fn parse(packet: &[u8], headers: &[&str]) -> Option<Status> {
         info,
         players,
         rules,
+        ..Default::default()
     })
 }
 

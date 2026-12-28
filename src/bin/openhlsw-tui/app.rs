@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use openhlsw::a2s::{Player, Rule, ServerInfo};
 use openhlsw::address::ServerAddress;
-use openhlsw::query::Protocol;
+use openhlsw::query::{Channel, Protocol};
 use openhlsw::rcon::RconKind;
 use openhlsw::rcon_text::{self, BanEntry};
 use openhlsw::serverlog::{self, LogListener, MappedPort, PortMapper, PortMapping};
@@ -61,6 +61,8 @@ pub struct Server {
     pub ping_ms: Option<u32>,
     pub pings: VecDeque<u32>,
     pub players: Vec<Player>,
+    /// Voice servers: channels, shown as a tree with the players.
+    pub channels: Vec<Channel>,
     /// Players from RCON `status`, see [`App::poll_status`].
     status_players: Vec<Player>,
     /// `players` was filled from `status` because A2S_PLAYER answered none (CS2).
@@ -703,6 +705,7 @@ impl App {
             ping_ms: None,
             pings: VecDeque::new(),
             players: Vec::new(),
+            channels: Vec::new(),
             status_players: Vec::new(),
             players_from_status: false,
             status_at: None,
@@ -929,6 +932,7 @@ impl App {
                 game: s.game.map_or("", |g| g.key),
                 players,
                 rules,
+                channels: is_selected,
                 challenge: s.challenge,
             });
         }
@@ -1006,6 +1010,14 @@ impl App {
                                     })
                                     .collect()
                             };
+                            s.channels = snap
+                                .channels
+                                .into_iter()
+                                .map(|mut c| {
+                                    c.name = clean(&c.name);
+                                    c
+                                })
+                                .collect();
                         }
                         if let Some(r) = snap.rules {
                             s.rules = r
@@ -1588,7 +1600,14 @@ impl App {
             KeyCode::Char('q') => self.quit = true,
             KeyCode::Esc => self.player_filter.clear(),
             _ => {
-                let n = self.current().map_or(0, |s| self.shown_players(s).len());
+                // Voice servers: the channel tree scrolls by its rows.
+                let n = self.current().map_or(0, |s| {
+                    if s.channels.is_empty() {
+                        self.shown_players(s).len()
+                    } else {
+                        openhlsw::query::channel_tree(&s.channels, &s.players).len()
+                    }
+                });
                 let page = usize::from(self.areas.players.height.saturating_sub(3)).max(1);
                 self.player_sel = move_in(self.player_sel, n, key.code, page);
             }

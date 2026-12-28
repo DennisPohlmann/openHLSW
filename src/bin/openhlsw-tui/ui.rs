@@ -488,6 +488,10 @@ fn draw_players(f: &mut Frame, app: &mut App, area: Rect) {
         app.areas.players = area;
         return;
     };
+    if !s.channels.is_empty() {
+        draw_channel_tree(f, app, area, focused);
+        return;
+    }
     let players = app.shown_players(s);
     let block = panel(
         filter_title(&app.player_filter, "name", players.len()),
@@ -551,6 +555,50 @@ fn draw_players(f: &mut Frame, app: &mut App, area: Rect) {
     if empty {
         hint(f, inner, "No players (or not answered yet).");
     }
+}
+
+/// Voice servers: channels and their users as a tree (no sorting; the filter greys out
+/// the users it does not match).
+fn draw_channel_tree(f: &mut Frame, app: &mut App, area: Rect, focused: bool) {
+    use openhlsw::query::{TreeRow, channel_tree};
+    let Some(s) = app.current() else { return };
+    let block = panel(
+        filter_title(&app.player_filter, "name", s.players.len()),
+        focused,
+    );
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    let needle = app.player_filter.to_lowercase();
+    let lines: Vec<Line> = channel_tree(&s.channels, &s.players)
+        .into_iter()
+        .map(|(depth, row)| {
+            let indent = "  ".repeat(depth);
+            match row {
+                TreeRow::Channel(i) => Line::from(vec![
+                    Span::raw(indent),
+                    Span::raw(s.channels[i].name.clone()).bold(),
+                ]),
+                TreeRow::Player(i) => {
+                    let p = &s.players[i];
+                    let mut name = Span::raw(p.name.clone());
+                    if !needle.is_empty() && !p.name.to_lowercase().contains(&needle) {
+                        name = name.dim();
+                    }
+                    let mut extra = String::new();
+                    if p.duration > 0.0 {
+                        extra.push_str(&format!("  {}", duration(p.duration)));
+                    }
+                    if let Some(ms) = p.ping {
+                        extra.push_str(&format!("  {ms} ms"));
+                    }
+                    Line::from(vec![Span::raw(indent), name, Span::raw(extra).dim()])
+                }
+            }
+        })
+        .collect();
+    let scroll = app.player_sel.min(lines.len().saturating_sub(1)) as u16;
+    f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), inner);
+    app.areas.players = area;
 }
 
 fn duration(secs: f32) -> String {

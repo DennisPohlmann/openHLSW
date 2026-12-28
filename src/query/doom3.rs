@@ -94,6 +94,7 @@ pub fn parse(p: &[u8]) -> Option<Status> {
         info,
         players,
         rules,
+        ..Default::default()
     })
 }
 

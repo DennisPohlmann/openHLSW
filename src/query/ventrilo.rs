@@ -1,15 +1,16 @@
 //! Ventrilo status (UDP, port 3784). The packets are scrambled with fixed key tables
 //! ([`super::ventrilo_tables`]): a 20 byte header and the body are each shifted byte by
 //! byte with a table entry picked by a start value and a step chosen by the sender.
-//! The answer is text: `NAME: …`, `MAXCLIENTS: …`, one `CLIENT: NAME=…,PING=…,SEC=…` line
-//! per user.
+//! The answer is text: `NAME: …`, `MAXCLIENTS: …`, one `CHANNEL: CID=…,PID=…,NAME=…` line
+//! per channel and one `CLIENT: CID=…,NAME=…,PING=…,SEC=…` line per user (channel 0 is
+//! the lobby).
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::ventrilo_tables::{BODY, CRC, HEAD};
-use super::{Packet, Status, count, meta, rules_from};
+use super::{Channel, Packet, Status, count, meta, rules_from};
 use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo};
 
 /// Command 2 = general status with the client list.
@@ -132,25 +133,35 @@ fn unescape(v: &str) -> String {
 pub fn parse(text: &str) -> Status {
     let mut pairs = Vec::new();
     let mut players = Vec::new();
+    let mut channels = Vec::new();
     for line in text.split('\n') {
         let line = line.trim_end_matches(['\r', '\0']);
         let Some((key, value)) = line.split_once(": ") else {
             continue;
         };
-        if key == "CLIENT" {
-            let f: Vec<(&str, &str)> = value
-                .split(',')
-                .filter_map(|kv| kv.split_once('='))
-                .collect();
-            let get = |k: &str| f.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
+        let f: Vec<(&str, &str)> = value
+            .split(',')
+            .filter_map(|kv| kv.split_once('='))
+            .collect();
+        let get = |k: &str| f.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
+        if key == "CHANNEL" {
+            if let Some(id) = get("CID").and_then(|v| v.parse().ok()) {
+                channels.push(Channel {
+                    id,
+                    parent: get("PID").and_then(|v| v.parse().ok()).unwrap_or(0),
+                    name: unescape(get("NAME").unwrap_or_default()),
+                });
+            }
+        } else if key == "CLIENT" {
             players.push(Player {
                 index: count(players.len()),
                 name: unescape(get("NAME").unwrap_or_default()),
                 ping: get("PING").and_then(|v| v.parse().ok()),
                 duration: get("SEC").and_then(|v| v.parse().ok()).unwrap_or(0.0),
+                channel: get("CID").and_then(|v| v.parse().ok()),
                 ..Default::default()
             });
-        } else if key != "CHANNEL" {
+        } else {
             pairs.push((key.to_string(), unescape(value)));
         }
     }
@@ -187,6 +198,7 @@ pub fn parse(text: &str) -> Status {
         info,
         players,
         rules: rules_from(pairs),
+        channels,
     }
 }
 
@@ -196,7 +208,7 @@ mod tests {
 
     #[test]
     fn scramble_round_trip_and_parse() {
-        let body = b"NAME: Vent%20Srv\nMAXCLIENTS: 20\nCLIENTCOUNT: 1\nAUTH: 0\nCLIENT: ADMIN=0,CID=0,PING=42,SEC=90,NAME=Alice\n";
+        let body = b"NAME: Vent%20Srv\nMAXCLIENTS: 20\nCLIENTCOUNT: 1\nAUTH: 0\nCLIENT: ADMIN=0,CID=0,PING=42,SEC=90,NAME=Alice\nCHANNEL: CID=1,PID=0,PROT=0,NAME=Raid%20A,COMM=\nCLIENT: ADMIN=0,CID=1,PING=5,SEC=9,NAME=Bob\n";
         // An answer looks like a request with zero in the "zero" field.
         let packet = encrypt(STATUS, body, [7, 3, 200, 11]);
         let (total, num, plain) = decrypt(&packet).unwrap();
@@ -210,6 +222,18 @@ mod tests {
         assert_eq!(
             (s.players[0].name.as_str(), s.players[0].ping),
             ("Alice", Some(42))
+        );
+        assert_eq!(
+            s.channels,
+            vec![Channel {
+                id: 1,
+                parent: 0,
+                name: "Raid A".into()
+            }]
+        );
+        assert_eq!(
+            (s.players[0].channel, s.players[1].channel),
+            (Some(0), Some(1))
         );
     }
 }

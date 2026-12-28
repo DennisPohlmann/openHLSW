@@ -726,5 +726,6 @@
  "Icon": "Ikona",
  "Game(s)": "Hra/hry",
  "Source": "Zdroj",
- "Crate": "Crate"
+ "Crate": "Crate",
+ "Time connected and ping": "Čas pripojenia a ping"
 }
