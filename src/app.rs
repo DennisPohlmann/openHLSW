@@ -10126,12 +10126,11 @@ fn draw_key(painter: &egui::Painter, slot: egui::Rect, passworded: bool) {
             Color32::from_rgb(0xF6, 0xC7, 0x3C),
             Color32::from_rgb(0xFF, 0xEC, 0x9A),
         )
-    } else if painter.ctx().theme() == egui::Theme::Dark {
-        // Half transparent on dark backgrounds, so the grey key stays well behind the gold one.
-        let dim = |g: u8| Color32::from_gray(g).gamma_multiply(0.35);
-        (dim(0x9C), dim(0xC4), dim(0xDC))
     } else {
-        (Color32::from_gray(0x9C), Color32::from_gray(0xC4), Color32::from_gray(0xDC))
+        // Faded, so a server without a password reads as "off" next to the gold key.
+        let fade = if painter.ctx().theme() == egui::Theme::Dark { 0.18 } else { 0.35 };
+        let dim = |g: u8| Color32::from_gray(g).gamma_multiply(fade);
+        (dim(0x9C), dim(0xC4), dim(0xDC))
     };
     let blade = [at(8.6, 7.4), at(2.4, 13.6)];
     let teeth = [[at(4.4, 11.6), at(6.2, 13.4)], [at(2.9, 13.1), at(4.3, 14.5)]];
