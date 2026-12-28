@@ -275,6 +275,12 @@ services are gone), Metamod plugin management.
   or DDoS protection drops queries; raise the interval or lower the query limit then.
   A server shown as offline is still asked for its info every refresh, but on its own
   budget: servers that are down never slow down or hold up the others on the same address.
+- **TeamSpeak**: the ServerQuery of TeamSpeak 2 / 3 bans an IP for several minutes after
+  too many commands in a short time. openHLSW therefore asks a TeamSpeak server at most once
+  every 10 s, in one session for info, players and rules, and after a failed query waits as
+  long before it asks again. A ban is shown with the server's own message ("you are banned
+  (you may retry in … seconds)") instead of "Connection closed". Whoever runs the server can
+  put the openHLSW IP on its ServerQuery allowlist.
 - **Other games**: Valve, GameSpy 1 and GameSpy 2 / 3 servers are detected automatically;
   GameSpy servers with an own query port are entered as `IP:gameport:queryport`. For all
   other games choose the game in the game list next to the address field before adding: its

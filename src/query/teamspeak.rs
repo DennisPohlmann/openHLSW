@@ -141,7 +141,7 @@ pub fn query_ts3(
     let mut s = super::tcp_connect(addr, timeout)?;
     let mut buf = Vec::new();
     // Greeting: "TS3\n\r" plus a welcome line.
-    super::tcp_read_until(&mut s, &mut buf, |b| {
+    let greeting = super::tcp_read_until(&mut s, &mut buf, |b| {
         let text = String::from_utf8_lossy(b);
         let first = text.find("\n\r")?;
         if !text.starts_with("TS3") {
@@ -150,12 +150,34 @@ pub fn query_ts3(
         let second = text[first + 2..].find("\n\r")?;
         Some(first + 2 + second + 2)
     })?;
+    ts3_greeting(&String::from_utf8_lossy(&greeting))?;
     ts3_command(&mut s, &mut buf, &format!("use port={voice_port}"))?;
     let rtt = start.elapsed();
     let info = ts3_command(&mut s, &mut buf, "serverinfo")?;
     let clients = ts3_command(&mut s, &mut buf, "clientlist").unwrap_or_default();
     let _ = super::tcp_send(&mut s, b"quit\n");
     Ok((parse_ts3(&info, &clients), meta(rtt)))
+}
+
+/// A banned IP gets `error id=3329 msg=connection\sfailed,\syou\sare\sbanned …` instead of
+/// the greeting, and the server closes the connection: say so instead of "Connection closed".
+fn ts3_greeting(text: &str) -> Result<(), QueryError> {
+    if text.starts_with("TS3") {
+        return Ok(());
+    }
+    let fields = ts3_fields(text.trim());
+    let field = |k: &str| {
+        fields
+            .iter()
+            .find(|(key, _)| key == k)
+            .map(|(_, v)| v.clone())
+    };
+    let msg = match (field("msg"), field("extra_msg")) {
+        (Some(m), Some(x)) => format!("{m} ({x})"),
+        (Some(m), None) => m,
+        _ => "no TS3 greeting".into(),
+    };
+    Err(QueryError::Protocol(format!("TeamSpeak 3: {msg}")))
 }
 
 /// Sends a command and returns the data before the `error id=0 msg=ok` line.
@@ -286,6 +308,17 @@ mod tests {
             (s.players[1].name.as_str(), s.players[1].ping),
             ("Bob", Some(55))
         );
+    }
+
+    #[test]
+    fn ts3_ban_is_reported() {
+        let ban = "error id=3329 msg=connection\\sfailed,\\syou\\sare\\sbanned extra_msg=you\\smay\\sretry\\sin\\s541\\sseconds\n\r";
+        let e = ts3_greeting(ban).unwrap_err().to_string();
+        assert!(
+            e.contains("you are banned (you may retry in 541 seconds)"),
+            "{e}"
+        );
+        assert!(ts3_greeting("TS3\n\rWelcome").is_ok());
     }
 
     #[test]

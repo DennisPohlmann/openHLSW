@@ -230,16 +230,50 @@ pub fn query(
         target.query_port,
         protocol,
     );
-    let ttl = if protocol.is_tcp() {
-        Duration::from_secs(4)
-    } else {
-        Duration::from_millis(900)
+    let ttl = match protocol {
+        // ServerQuery bans an IP for minutes after a few commands too many; one answer
+        // (3 commands) every 10 s stays well below that.
+        Protocol::TeamSpeak2 | Protocol::TeamSpeak3 => Duration::from_secs(10),
+        p if p.is_tcp() => Duration::from_secs(4),
+        _ => Duration::from_millis(900),
     };
+    // Info, players and rules are asked at the same time: one query per server at a time,
+    // the others then take its answer from the cache instead of opening their own
+    // connection (three TeamSpeak sessions at once tripped its flood protection).
+    let flight = lock(&IN_FLIGHT).entry(key.clone()).or_default().clone();
+    let _flight = lock(&flight);
     if let Some((status, meta, at)) = lock(&CACHE).get(&key)
         && at.elapsed() < ttl
     {
         return Ok((status.clone(), *meta));
     }
+    // A failed TCP query is not repeated at once either (a banned IP must not knock again
+    // for info, players and rules each).
+    if protocol.is_tcp()
+        && let Some((e, at)) = lock(&FAILED).get(&key)
+        && at.elapsed() < ttl
+    {
+        return Err(QueryError::Protocol(e.clone()));
+    }
+    let result = query_uncached(protocol, target, timeout, key.clone());
+    match &result {
+        Ok(_) => {
+            lock(&FAILED).remove(&key);
+        }
+        Err(e) if protocol.is_tcp() => {
+            lock(&FAILED).insert(key, (e.to_string(), Instant::now()));
+        }
+        Err(_) => {}
+    }
+    result
+}
+
+fn query_uncached(
+    protocol: Protocol,
+    target: &Target,
+    timeout: Duration,
+    key: Key,
+) -> Result<(Status, QueryMeta), QueryError> {
     let ip = resolve(&target.host)?;
     let mut tries = candidates(protocol, target);
     // The port (and protocol) that answered last time goes first.
@@ -312,6 +346,9 @@ type Key = (String, u16, Option<u16>, Protocol);
 type Cache = HashMap<Key, (Status, QueryMeta, Instant)>;
 static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Default::default);
 static PORTS: LazyLock<Mutex<HashMap<Key, (Protocol, u16)>>> = LazyLock::new(Default::default);
+static FAILED: LazyLock<Mutex<HashMap<Key, (String, Instant)>>> = LazyLock::new(Default::default);
+static IN_FLIGHT: LazyLock<Mutex<HashMap<Key, std::sync::Arc<Mutex<()>>>>> =
+    LazyLock::new(Default::default);
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -672,6 +709,49 @@ mod tests {
             String::from_utf8_lossy(b).find("</tsqp>").map(|e| e + 7)
         });
         assert!(r.is_err());
+    }
+
+    #[test]
+    fn one_teamspeak_session_for_info_players_and_rules() {
+        use std::io::BufRead;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let accepted = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = accepted.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut w = stream.try_clone().unwrap();
+                let _ = w.write_all(b"TS3\n\rWelcome\n\r");
+                for line in std::io::BufReader::new(stream)
+                    .lines()
+                    .map_while(Result::ok)
+                {
+                    let answer: &[u8] = match line.as_str() {
+                        "serverinfo" => b"virtualserver_name=T\n\rerror id=0 msg=ok\n\r",
+                        "quit" => break,
+                        _ => b"error id=0 msg=ok\n\r",
+                    };
+                    let _ = w.write_all(answer);
+                }
+            }
+        });
+        let target = Target {
+            host: "127.0.0.1".into(),
+            port: 9987,
+            query_port: Some(port),
+            game: "TS3".into(),
+        };
+        let threads: Vec<_> = (0..3)
+            .map(|_| {
+                let t = target.clone();
+                std::thread::spawn(move || query(Protocol::TeamSpeak3, &t, Duration::from_secs(2)))
+            })
+            .collect();
+        for t in threads {
+            assert_eq!(t.join().unwrap().unwrap().0.info.name, "T");
+        }
+        assert_eq!(accepted.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[test]
