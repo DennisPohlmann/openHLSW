@@ -5610,6 +5610,7 @@ impl OpenHlswApp {
         let names = &self.settings.player_names;
         // Right-aligned to the arrow and as wide as the box: the list opens under the field.
         egui::Popup::menu(&arrow)
+            .style(crate::theme::menu_rows)
             .width(edit.rect.width() + rect.width())
             .align(egui::RectAlign::BOTTOM_END)
             .gap(0.0)
@@ -6508,7 +6509,7 @@ impl OpenHlswApp {
                         )
                         .with_edit_menu();
                     *input_id = Some(resp.id);
-                    egui::Popup::menu(&arrow).show(|ui| {
+                    egui::Popup::menu(&arrow).style(crate::theme::menu_rows).show(|ui| {
                         ui.set_min_width(width);
                         if history.is_empty() {
                             ui.label(tr!("No commands yet"));
@@ -12457,6 +12458,7 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
     let button = button.response;
     let mut open = false;
     egui::Popup::from_toggle_button_response(&button)
+        .style(crate::theme::popup_rows)
         .width(button.rect.width())
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
@@ -12954,7 +12956,7 @@ fn export_wizard(
         }
         None => all.clone(),
     };
-    egui::ComboBox::from_id_salt("export_list")
+    crate::theme::combo("export_list")
         .width(300.0)
         .selected_text(label(&draft.list))
         .show_ui(ui, |ui| {

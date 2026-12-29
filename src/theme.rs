@@ -203,8 +203,13 @@ impl Theme {
 /// Rows of dropdown lists and menus: the row under the mouse or the keyboard focus is
 /// highlighted (light blue with dark text in the light skin, blue with white text in the dark
 /// one), the current entry of a dropdown a little stronger. The popups lay out top-down
-/// justified, so the highlight runs across the whole width.
+/// justified, so the highlight runs across the whole width. Rows are one text line high and
+/// touch each other, like the lists of HLSW.
 pub fn popup_rows(style: &mut egui::Style) {
+    let s = &mut style.spacing;
+    s.item_spacing.y = 0.0;
+    s.button_padding.y = 0.0;
+    s.interact_size.y = 0.0;
     let theme = if style.visuals.dark_mode {
         Theme::Dark
     } else {
