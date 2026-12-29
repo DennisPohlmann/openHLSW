@@ -11079,6 +11079,23 @@ fn player_cell(r: &PlayerRow, title: &str) -> (String, CellKey) {
     }
 }
 
+/// Order of two rows of the players list, sorted by column `sort.0` (ascending when `sort.1`).
+fn player_order(a: &PlayerRow, b: &PlayerRow, sort: (PlayerCol, bool)) -> Ordering {
+    let mut ord = player_cell(a, sort.0)
+        .1
+        .partial_cmp(&player_cell(b, sort.0).1)
+        .unwrap_or(Ordering::Equal);
+    // Source servers send index 0 for every player: "#" then counts in the
+    // order the players joined (longest connected first), not by name.
+    if sort.0 == "#" {
+        ord = ord.then(b.player.duration.total_cmp(&a.player.duration));
+    }
+    let ord = if sort.1 { ord } else { ord.reverse() };
+    // Equal keys: fixed order, so rows do not swap places on every refresh.
+    ord.then_with(|| natural_cmp(&a.player.name, &b.player.name))
+        .then(a.player.index.cmp(&b.player.index))
+}
+
 fn players_table(
     ui: &mut Ui,
     p: &Palette,
@@ -11100,16 +11117,7 @@ fn players_table(
                 })
         })
         .collect();
-    list.sort_by(|a, b| {
-        let ord = player_cell(a, sort.0)
-            .1
-            .partial_cmp(&player_cell(b, sort.0).1)
-            .unwrap_or(Ordering::Equal);
-        let ord = if sort.1 { ord } else { ord.reverse() };
-        // Equal keys: fixed order, so rows do not swap places on every refresh.
-        ord.then_with(|| natural_cmp(&a.player.name, &b.player.name))
-            .then(a.player.index.cmp(&b.player.index))
-    });
+    list.sort_by(|a, b| player_order(a, b, *sort));
     let order: Vec<&str> = list.iter().map(|r| r.player.name.as_str()).collect();
     sel.retain(&order);
     let marked: Vec<&PlayerRow> = list
@@ -13622,6 +13630,27 @@ mod tests {
             assert!(col_from_key(col_key(col)) == Some(col));
         }
         assert!(col_from_key("no such column").is_none());
+    }
+
+    #[test]
+    fn players_by_number_follow_join_order() {
+        let row = |name: &str, duration: f32| PlayerRow {
+            player: Player {
+                name: name.into(),
+                duration,
+                ..Default::default()
+            },
+            status: None,
+            country: String::new(),
+            country_name: String::new(),
+            provider: String::new(),
+            log: None,
+            db: None,
+        };
+        let mut rows = [row("", 54.0), row("Zeref", 1557.0), row("Bad-Boy", 4519.0)];
+        rows.sort_by(|a, b| player_order(a, b, ("#", true)));
+        let names: Vec<_> = rows.iter().map(|r| r.player.name.as_str()).collect();
+        assert_eq!(names, ["Bad-Boy", "Zeref", ""]);
     }
 
     #[test]
