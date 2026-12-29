@@ -15,7 +15,7 @@
 mod mcp_tools;
 
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -2029,6 +2029,8 @@ pub struct OpenHlswApp {
     /// When eframe should save the egui memory (panel sizes, column widths) next,
     /// after a panel border or column was dragged.
     layout_save_at: Option<Instant>,
+    /// Column widths of the lists drawn in this run (see [`header_cell`]), copied each frame.
+    column_widths: config::ColumnWidths,
     /// The app itself, for the big console window (see [`AppHandle`]).
     this: std::sync::Weak<std::sync::Mutex<OpenHlswApp>>,
     search_id: Option<egui::Id>,
@@ -2261,6 +2263,7 @@ impl OpenHlswApp {
             layout_maximized: config.settings.view.window_maximized,
             maximize_at_start: true,
             layout_save_at: None,
+            column_widths: BTreeMap::new(),
             this: std::sync::Weak::new(),
             search_id: None,
             flags: Flags::load(&cc.egui_ctx),
@@ -2355,6 +2358,7 @@ impl OpenHlswApp {
                 .and_then(|name| TABS.iter().find(|t| t.0 == name)?.1),
         };
 
+        load_column_widths(&cc.egui_ctx, config.list_state.column_widths.clone());
         app.add_saved_servers(&config.servers, true);
         let startup = match config.settings.startup {
             StartupSelection::None => None,
@@ -3917,6 +3921,10 @@ impl OpenHlswApp {
             player_sort: Some((self.player_sort.0.into(), self.player_sort.1)),
             rule_sort: Some(self.rule_sort),
             tab: tab.map(Into::into),
+            column_widths: merge_column_widths(
+                &self.saved_list_state.column_widths,
+                &self.column_widths,
+            ),
         }
     }
 
@@ -5033,6 +5041,10 @@ impl eframe::App for OpenHlswApp {
 
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {
         self.layout_save_at = None;
+        // Column widths (and sorting) also after a drag, not only on exit.
+        if self.list_state() != self.saved_list_state {
+            self.save_config();
+        }
     }
 
     /// Also runs while the main window is hidden or covered (no `ui` then).
@@ -5068,6 +5080,7 @@ impl eframe::App for OpenHlswApp {
             self.layout_save_at = Some(Instant::now() + Duration::from_millis(500));
             ui.ctx().request_repaint_after(Duration::from_millis(600));
         }
+        self.column_widths = current_column_widths(ui.ctx());
         // In the very first frame egui does not know the window size yet: panels laid out
         // now would remember sizes made for a huge window.
         if ui.ctx().cumulative_frame_nr() == 0 {
@@ -9030,7 +9043,7 @@ pub(crate) fn styled_table<'a>(ui: &'a mut Ui, id: &str) -> ListTable<'a> {
     ui.style_mut().interaction.selectable_labels = false;
     // The column width items of the header menu act on the table drawn right now; the
     // header cells count themselves (see [`header_cell`]).
-    let (reset, fit_all, reset_column, fit_column, widths) = ui.ctx().data_mut(|d| {
+    let (reset, fit_all, reset_column, fit_column, widths, saved) = ui.ctx().data_mut(|d| {
         d.insert_temp(egui::Id::unique("current_table"), id.to_owned());
         d.insert_temp(egui::Id::unique("table_clip"), ui.clip_rect());
         d.insert_temp(egui::Id::unique("header_column"), 0usize);
@@ -9042,10 +9055,20 @@ pub(crate) fn styled_table<'a>(ui: &'a mut Ui, id: &str) -> ListTable<'a> {
             d.remove_temp::<usize>(egui::Id::unique(("reset_column", id))),
             // Lists that fit a column themselves have taken it already (`take_autosize`).
             d.remove_temp::<usize>(egui::Id::unique(("autosize", id))),
-            d.get_temp::<Vec<f32>>(egui::Id::unique(("header_widths", id)))
-                .unwrap_or_default(),
+            d.get_temp_mut_or_default::<BTreeMap<String, Vec<f32>>>(egui::Id::unique(
+                "header_widths",
+            ))
+            .get(id)
+            .cloned()
+            .unwrap_or_default(),
+            // Only the first time this list is drawn in this run.
+            d.get_temp_mut_or_default::<config::ColumnWidths>(egui::Id::unique(
+                "saved_column_widths",
+            ))
+            .remove(id),
         )
     });
+    let ctx = ui.ctx().clone();
     let table = TableBuilder::new(ui)
         .id_salt(id)
         .striped(false)
@@ -9055,6 +9078,7 @@ pub(crate) fn styled_table<'a>(ui: &'a mut Ui, id: &str) -> ListTable<'a> {
         .cell_layout(Layout::left_to_right(Align::Center));
     // Resetting one column forgets all stored widths and keeps the other columns at the
     // width they have now.
+    let mut saved = saved.unwrap_or_default();
     let keep = match reset_column {
         Some(col) if !reset => {
             table.reset();
@@ -9066,6 +9090,13 @@ pub(crate) fn styled_table<'a>(ui: &'a mut Ui, id: &str) -> ListTable<'a> {
         }
         _ => Vec::new(),
     };
+    if reset || reset_column.is_some() {
+        saved.clear();
+    } else if !saved.is_empty() {
+        // The widths from the settings (see [`load_column_widths`]); other columns start
+        // with their initial width.
+        table.reset();
+    }
     if reset {
         // Forget the stored widths: the columns start again with their initial width.
         table.reset();
@@ -9075,8 +9106,54 @@ pub(crate) fn styled_table<'a>(ui: &'a mut Ui, id: &str) -> ListTable<'a> {
         fit_all,
         fit_column,
         keep,
-        columns: 0,
+        saved,
+        keys: Vec::new(),
+        id: id.to_owned(),
+        ctx,
     }
+}
+
+/// Column widths saved in the settings: each list takes its own the first time it is drawn
+/// (see [`styled_table`]).
+fn load_column_widths(ctx: &egui::Context, widths: config::ColumnWidths) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("saved_column_widths"), widths));
+}
+
+/// Column widths of the lists drawn in this run, by column key (see [`ListTable::keyed_column`]).
+/// The last column is left out, it takes the rest of the width.
+fn current_column_widths(ctx: &egui::Context) -> config::ColumnWidths {
+    ctx.data_mut(|d| {
+        let keys = d
+            .get_temp_mut_or_default::<BTreeMap<String, Vec<String>>>(egui::Id::unique(
+                "column_keys",
+            ))
+            .clone();
+        let widths = d.get_temp_mut_or_default::<BTreeMap<String, Vec<f32>>>(egui::Id::unique(
+            "header_widths",
+        ));
+        keys.into_iter()
+            .filter_map(|(id, keys)| {
+                let w = widths.get(&id)?;
+                let n = keys.len().min(w.len()).saturating_sub(1);
+                Some((id, keys.into_iter().zip(w[..n].iter().copied()).collect()))
+            })
+            .collect()
+    })
+}
+
+/// The column widths to save: those of the lists drawn in this run over the ones saved
+/// before; a column not shown in this run (hidden, other game) keeps its saved width.
+fn merge_column_widths(
+    saved: &config::ColumnWidths,
+    current: &config::ColumnWidths,
+) -> config::ColumnWidths {
+    let mut widths = saved.clone();
+    for (id, w) in current {
+        let list = widths.entry(id.clone()).or_default();
+        list.extend(w.iter().map(|(k, w)| (k.clone(), *w)));
+    }
+    widths.retain(|_, w| !w.is_empty());
+    widths
 }
 
 /// [`TableBuilder`] of a list that carries out the column width items of the header menu
@@ -9089,20 +9166,36 @@ pub(crate) struct ListTable<'a> {
     fit_column: Option<usize>,
     /// "Reset column width": the width of every other column (empty: none).
     keep: Vec<Option<f32>>,
-    columns: usize,
+    /// Widths from the settings by column key, the first time the list is drawn.
+    saved: BTreeMap<String, f32>,
+    /// Key of each column so far.
+    keys: Vec<String>,
+    id: String,
+    ctx: egui::Context,
 }
 
 impl<'a> ListTable<'a> {
-    pub(crate) fn column(mut self, column: Column) -> Self {
-        let i = self.columns;
-        self.columns += 1;
+    /// A column whose width is saved under its place in the list.
+    pub(crate) fn column(self, column: Column) -> Self {
+        let key = self.keys.len().to_string();
+        self.keyed_column(key, column)
+    }
+
+    /// A column whose width is saved under `key` (untranslated), for lists whose columns
+    /// can be hidden or change.
+    pub(crate) fn keyed_column(mut self, key: impl Into<String>, column: Column) -> Self {
+        let i = self.keys.len();
+        let key = key.into();
         let column = if self.fit_all || self.fit_column == Some(i) {
             column.auto_size_this_frame(true)
         } else if let Some(Some(w)) = self.keep.get(i) {
             column.range(*w..=*w)
+        } else if let Some(w) = self.saved.get(&key) {
+            column.range(*w..=*w)
         } else {
             column
         };
+        self.keys.push(key);
         self.builder = self.builder.column(column);
         self
     }
@@ -9127,6 +9220,14 @@ impl<'a> ListTable<'a> {
         height: f32,
         add_header_row: impl FnOnce(TableRow<'_, '_>),
     ) -> egui_extras::Table<'a> {
+        self.ctx.data_mut(|d| {
+            let keys = d.get_temp_mut_or_default::<BTreeMap<String, Vec<String>>>(
+                egui::Id::unique("column_keys"),
+            );
+            if keys.get(&self.id) != Some(&self.keys) {
+                keys.insert(self.id, self.keys);
+            }
+        });
         self.builder.header(height, add_header_row)
     }
 }
@@ -9210,10 +9311,12 @@ pub(crate) fn header_cell(ui: &mut Ui, p: &Palette, add: impl FnOnce(&mut Ui)) -
         d.insert_temp(egui::Id::unique("header_column"), col + 1);
         d.insert_temp(egui::Id::unique("menu_column"), col);
         if let Some(table) = d.get_temp::<String>(egui::Id::unique("current_table")) {
-            let widths = d.get_temp_mut_or_default::<Vec<f32>>(egui::Id::unique((
-                "header_widths",
-                table.as_str(),
-            )));
+            let widths = d
+                .get_temp_mut_or_default::<BTreeMap<String, Vec<f32>>>(egui::Id::unique(
+                    "header_widths",
+                ))
+                .entry(table)
+                .or_default();
             widths.truncate(col);
             widths.push(width);
         }
@@ -9551,13 +9654,13 @@ fn server_table(
     {
         table = table.scroll_to_row(row, Some(Align::Center));
     }
-    for (i, (_, _, width)) in columns.iter().enumerate() {
+    for (i, (col, _, width)) in columns.iter().enumerate() {
         let column = if i + 1 == columns.len() {
             Column::remainder().at_least(60.0)
         } else {
             sized(Column::initial(*width).at_least(20.0), fit_widths[i])
         };
-        table = table.column(column);
+        table = table.keyed_column(col_key(*col), column);
     }
     let mut autosize_request = None;
 
@@ -11313,11 +11416,14 @@ fn players_table(
         table = table.scroll_to_row(i, None);
     }
     for (i, &&(title, _, w, min)) in columns.iter().enumerate() {
-        table = table.column(if title == "Country" {
-            Column::exact(w)
-        } else {
-            sized(Column::initial(w).at_least(min).clip(true), fit_widths[i])
-        });
+        table = table.keyed_column(
+            title,
+            if title == "Country" {
+                Column::exact(w)
+            } else {
+                sized(Column::initial(w).at_least(min).clip(true), fit_widths[i])
+            },
+        );
     }
     table
         .column(Column::remainder())
@@ -14144,8 +14250,15 @@ mod tests {
         let ctx = egui::Context::default();
         let initial = draw_table(&ctx, vec![], false)[0];
         assert_eq!(initial, 100.0);
+        drag_first_column(&ctx, initial);
+        assert_eq!(draw_table(&ctx, vec![], false)[0], 180.0);
 
-        // Drag the separator after the first column 80 px to the right.
+        draw_table(&ctx, vec![], true);
+        assert_eq!(draw_table(&ctx, vec![], false)[0], initial);
+    }
+
+    /// Drags the separator after the first column of the "test" list 80 px to the right.
+    fn drag_first_column(ctx: &egui::Context, initial: f32) {
         let mut pos = egui::pos2(ctx.content_rect().left() + initial + 3.0, 10.0);
         let button = |pos, pressed| egui::Event::PointerButton {
             pos,
@@ -14153,17 +14266,110 @@ mod tests {
             pressed,
             modifiers: Default::default(),
         };
-        draw_table(&ctx, vec![egui::Event::PointerMoved(pos)], false);
-        draw_table(&ctx, vec![button(pos, true)], false);
+        draw_table(ctx, vec![egui::Event::PointerMoved(pos)], false);
+        draw_table(ctx, vec![button(pos, true)], false);
         for _ in 0..8 {
             pos.x += 10.0;
-            draw_table(&ctx, vec![egui::Event::PointerMoved(pos)], false);
+            draw_table(ctx, vec![egui::Event::PointerMoved(pos)], false);
         }
-        draw_table(&ctx, vec![button(pos, false)], false);
-        assert_eq!(draw_table(&ctx, vec![], false)[0], 180.0);
+        draw_table(ctx, vec![button(pos, false)], false);
+    }
 
+    /// The column widths go into the settings and a new run (a fresh egui memory, as after
+    /// an update) takes them from there.
+    #[test]
+    fn column_widths_over_a_restart() {
+        let ctx = egui::Context::default();
+        let initial = draw_table(&ctx, vec![], false)[0];
+        drag_first_column(&ctx, initial);
+        draw_table(&ctx, vec![], false);
+        let current = current_column_widths(&ctx);
+        let other = config::ColumnWidths::from([(
+            "rules".to_owned(),
+            BTreeMap::from([("0".to_owned(), 30.0)]),
+        )]);
+        let state = config::ListState {
+            column_widths: merge_column_widths(&other, &current),
+            ..Default::default()
+        };
+        // Lists not drawn keep their widths; the last column is not saved.
+        assert_eq!(state.column_widths["rules"]["0"], 30.0);
+        assert_eq!(
+            state.column_widths["test"],
+            BTreeMap::from([("0".to_owned(), 180.0)])
+        );
+        let json = serde_json::to_string(&state).unwrap();
+        let state: config::ListState = serde_json::from_str(&json).unwrap();
+
+        let ctx = egui::Context::default();
+        load_column_widths(&ctx, state.column_widths);
+        // Like "Reset column width", the table shows the width from the next frame on.
+        draw_table(&ctx, vec![], false);
+        assert_eq!(draw_table(&ctx, vec![], false)[0], 180.0);
+        assert_eq!(draw_table(&ctx, vec![], false)[0], 180.0);
+        // "Reset all column widths" still works.
         draw_table(&ctx, vec![], true);
         assert_eq!(draw_table(&ctx, vec![], false)[0], initial);
+    }
+
+    /// Draws the "keyed" list with the columns X (unless `hide_x`), A and B; returns the
+    /// column widths.
+    fn draw_keyed(ctx: &egui::Context, hide_x: bool) -> Vec<f32> {
+        let p = Theme::default().palette();
+        let titles: &[&str] = if hide_x {
+            &["A", "B"]
+        } else {
+            &["X", "A", "B"]
+        };
+        let mut widths = Vec::new();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            let mut table = styled_table(ui, "keyed");
+            for t in titles {
+                let column = if *t == "B" {
+                    Column::remainder()
+                } else {
+                    Column::initial(60.0).at_least(20.0)
+                };
+                table = table.keyed_column(*t, column);
+            }
+            table
+                .header(HEADER_HEIGHT, |mut h| {
+                    for t in titles {
+                        h.col(|ui| {
+                            widths.push(ui.max_rect().width());
+                            plain_header(ui, &p, t);
+                        });
+                    }
+                })
+                .body(|_| {});
+        });
+        out.textures_delta.clear();
+        widths
+    }
+
+    /// After a restart a column keeps its saved width when a column before it is hidden
+    /// now, and the hidden column keeps its saved width too.
+    #[test]
+    fn column_widths_by_column_key() {
+        let ctx = egui::Context::default();
+        let saved = config::ColumnWidths::from([(
+            "keyed".to_owned(),
+            BTreeMap::from([("X".to_owned(), 70.0), ("A".to_owned(), 180.0)]),
+        )]);
+        load_column_widths(&ctx, saved.clone());
+        draw_keyed(&ctx, true);
+        assert_eq!(draw_keyed(&ctx, true)[0], 180.0);
+        let current = current_column_widths(&ctx);
+        assert_eq!(current["keyed"], BTreeMap::from([("A".to_owned(), 180.0)]));
+        // X was not shown: it keeps its saved width.
+        assert_eq!(merge_column_widths(&saved, &current), saved);
     }
 
     /// Draws a list with two narrow, clipped columns and one row of long texts; returns the

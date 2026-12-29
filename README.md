@@ -230,7 +230,9 @@ Rcon Config, Console, Chat, Ban List and Change Level, connected to a local test
   normal window each remember their own panel layout, saved right after you drag a border.
 - Sorting and place are kept over a restart: the sort column and direction of the server,
   players and rules lists, the open tab, the selected server (Settings → Startup) and how
-  far the lists were scrolled come back as they were when the program was closed.
+  far the lists were scrolled come back as they were when the program was closed. So do the
+  column widths you set in every list (also after an update to a new version); they are
+  saved right after you drag a column.
 - Dialogs (questions such as "Delete ...?" or "Change level?") are modal like HLSW's: while
   one is open, the window it came from takes no clicks, and clicking that window brings the
   dialog back in front (Windows, macOS, X11; on Wayland the dialog asks for attention instead).

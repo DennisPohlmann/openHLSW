@@ -53,7 +53,8 @@ impl Default for Config {
     }
 }
 
-/// Sort column and ascending of the server, players and rules lists, and the open tab;
+/// Sort column and ascending of the server, players and rules lists, the open tab and the
+/// column widths of all lists;
 /// `None` = the default. Columns and tabs by their (untranslated) titles, so a name this
 /// version does not know just falls back to the default.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -68,7 +69,16 @@ pub struct ListState {
     pub rule_sort: Option<(usize, bool)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tab: Option<String>,
+    /// Column widths of every list by its id, each column by its key (untranslated title,
+    /// or its place in lists whose columns never change); not the last column, that one
+    /// takes the rest. Kept here and not only in the egui memory: egui files its values
+    /// under a type hash that changes with every build, so an update would lose them.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub column_widths: ColumnWidths,
 }
+
+/// List id -> column key -> width.
+pub type ColumnWidths = std::collections::BTreeMap<String, std::collections::BTreeMap<String, f32>>;
 
 pub const DEFAULT_LIST_NAME: &str = "Custom server list";
 
