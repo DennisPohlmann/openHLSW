@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  ({n} als Nächstes)",
+ " ({n} next)": " ({n} als Nächstes)",
  " ({bots} bots)": " ({bots} Bots)",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Doppelklick, um die Spieldatei oder Startparameter festzulegen. Leere Datei = über Steam verbinden.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Doppelklick, um die Spieldatei festzulegen. Leer = über Steam verbinden.)",

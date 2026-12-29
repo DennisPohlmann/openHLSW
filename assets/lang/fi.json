@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  ({n} seuraavaksi)",
+ " ({n} next)": " ({n} seuraavaksi)",
  " ({bots} bots)": " ({bots} bottia)",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Kaksoisnapsauta asettaaksesi pelin ohjelmatiedoston tai käynnistysparametrit. Tyhjä tiedosto = yhdistä Steamin kautta.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Aseta pelin ohjelmatiedosto kaksoisnapsauttamalla. Tyhjä = yhdistä Steamin kautta.)",

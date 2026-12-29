@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  ({n} härnäst)",
+ " ({n} next)": " ({n} härnäst)",
  " ({bots} bots)": " ({bots} bottar)",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Dubbelklicka för att ange spelets programfil eller startparametrar. Tom fil = anslut via Steam.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Dubbelklicka för att ange spelets programfil. Tom = anslut via Steam.)",

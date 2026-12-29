@@ -402,7 +402,7 @@ fn draw_details(f: &mut Frame, app: &App, area: Rect) {
     if let Some(i) = &s.info {
         let app_id = i.real_app_id();
         let game = if app_id > 0 {
-            format!("{} ({}, AppID {app_id})", s.game_name(), i.folder)
+            openhlsw::with_detail(&s.game_name(), &[&i.folder, &format!("AppID {app_id}")])
         } else {
             s.game_name()
         };

@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  (következő: {n})",
+ " ({n} next)": " (következő: {n})",
  " ({bots} bots)": " ({bots} bot)",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Dupla kattintással megadható a játék futtatható fájlja vagy indítási paraméterei. Üres fájl = csatlakozás Steamen keresztül.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Dupla kattintással állíthatod be a játék futtatható fájlját. Üres = csatlakozás Steamen keresztül.)",

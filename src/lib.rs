@@ -28,6 +28,22 @@ pub fn clean_terminal_text(text: &str) -> String {
         .collect()
 }
 
+/// `name (a, b)` with the empty or blank details left out; without any detail just
+/// `name`, never `name ()`.
+pub fn with_detail(name: &str, details: &[&str]) -> String {
+    let detail = details
+        .iter()
+        .map(|d| d.trim())
+        .filter(|d| !d.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+    if detail.is_empty() {
+        name.to_string()
+    } else {
+        format!("{name} ({detail})")
+    }
+}
+
 /// Writes `data` to `path` readable only by the owner on Unix (mode 0600, also when the
 /// file already exists): for files that hold RCON passwords.
 pub fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
@@ -43,4 +59,23 @@ pub fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()>
         file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     }
     std::io::Write::write_all(&mut file, data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_detail;
+
+    #[test]
+    fn with_detail_drops_empty_parentheses() {
+        assert_eq!(with_detail("TeamSpeak 3", &[]), "TeamSpeak 3");
+        assert_eq!(with_detail("TeamSpeak 3", &["", "  "]), "TeamSpeak 3");
+        assert_eq!(
+            with_detail("Half-Life", &["", "AppID 70"]),
+            "Half-Life (AppID 70)"
+        );
+        assert_eq!(
+            with_detail("UT2004", &["Unreal 2", " xDeathMatch "]),
+            "UT2004 (Unreal 2, xDeathMatch)"
+        );
+    }
 }

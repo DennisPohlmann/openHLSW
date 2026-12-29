@@ -10093,16 +10093,16 @@ fn info_panel(
                             if let Some(i) = &s.info {
                                 let game = if let Some(g) = s.listed_game() {
                                     // "Unreal Tournament 2004 (Unreal 2, xDeathMatch)"
-                                    let detail = [g.protocol.name(), i.game.as_str()]
+                                    let details = [g.protocol.name(), i.game.as_str()]
                                         .into_iter()
-                                        .filter(|t| !t.is_empty() && *t != g.name)
-                                        .collect::<Vec<_>>()
-                                        .join(", ");
-                                    format!("{} ({detail})", g.name)
+                                        .filter(|t| t.trim() != g.name)
+                                        .collect::<Vec<_>>();
+                                    openhlsw::with_detail(g.name, &details)
                                 } else if i.gamespy {
-                                    format!("{} ({})", i.game, i.folder)
+                                    openhlsw::with_detail(&i.game, &[&i.folder])
                                 } else {
-                                    format!("{} ({}, AppID {})", i.game, i.folder, i.real_app_id())
+                                    let app_id = format!("AppID {}", i.real_app_id());
+                                    openhlsw::with_detail(&i.game, &[&i.folder, &app_id])
                                 };
                                 // The game's icon before its name, like in the server list.
                         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
@@ -10126,7 +10126,7 @@ fn info_panel(
                                 let next = s
                                     .rule("sm_nextmap")
                                     .filter(|n| !n.is_empty())
-                                    .map(|n| tr!("  ({n} next)", n = n))
+                                    .map(|n| tr!(" ({n} next)", n = n))
                                     .unwrap_or_default();
                                 // The value copies only the map, without the next map.
                                 ui.with_layout(Layout::right_to_left(Align::Min), |ui| {

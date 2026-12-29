@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  (ďalšia: {n})",
+ " ({n} next)": " (ďalšia: {n})",
  " ({bots} bots)": " (botov: {bots})",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Dvojklikom nastavíte spustiteľný súbor hry alebo spúšťacie parametre. Prázdny súbor = pripojiť cez Steam.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Dvojklikom nastavíte spustiteľný súbor hry. Prázdne = pripojenie cez Steam.)",

@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  ({n} a continuación)",
+ " ({n} next)": " ({n} a continuación)",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Doble clic para definir el ejecutable del juego o los parámetros de inicio. Archivo vacío = conectar por Steam.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Doble clic para elegir el ejecutable del juego. Vacío = conectar vía Steam.)",
  "(Team) ": "(Equipo)",

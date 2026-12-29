@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  (sıradaki: {n})",
+ " ({n} next)": " (sıradaki: {n})",
  " ({bots} bots)": " ({bots} bot)",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Oyunun çalıştırılabilir dosyasını veya başlatma parametrelerini ayarlamak için çift tıklayın. Boş dosya = Steam üzerinden bağlan.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Oyunun çalıştırılabilir dosyasını ayarlamak için çift tıkla. Boş = Steam ile bağlan.)",

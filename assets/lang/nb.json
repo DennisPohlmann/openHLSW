@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  ({n} neste)",
+ " ({n} next)": " ({n} neste)",
  " ({bots} bots)": " ({bots} boter)",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "(Dobbeltklikk for å angi spillets programfil eller oppstartsparametere. Tom fil = koble til via Steam.)",
  "(Double click to set the game executable. Empty = connect via Steam.)": "(Dobbeltklikk for å angi spillets programfil. Tom = koble til via Steam.)",

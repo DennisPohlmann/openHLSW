@@ -1,5 +1,5 @@
 {
- "  ({n} next)": "  （下一張：{n}）",
+ " ({n} next)": " （下一張：{n}）",
  " ({bots} bots)": " （{bots} 個機器人）",
  "(Double click to set the game executable or start parameters. Empty file = connect via Steam.)": "（按兩下以設定遊戲執行檔或啟動參數。檔案留空 = 透過 Steam 連線。）",
  "(Double click to set the game executable. Empty = connect via Steam.)": "（按兩下設定遊戲執行檔。空白 = 透過 Steam 連線。）",
