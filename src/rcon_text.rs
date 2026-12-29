@@ -348,7 +348,7 @@ pub fn players_from_status(status: &[StatusPlayer]) -> Vec<crate::a2s::Player> {
         .iter()
         .enumerate()
         .map(|(i, p)| crate::a2s::Player {
-            index: u8::try_from(i + 1).unwrap_or(u8::MAX),
+            index: u32::try_from(i + 1).unwrap_or(u32::MAX),
             name: p.name.clone(),
             duration: parse_connected(&p.connected),
             ping: p.ping.parse().ok(),

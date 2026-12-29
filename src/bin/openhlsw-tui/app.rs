@@ -242,7 +242,7 @@ impl Server {
     pub fn counts(&self) -> (u32, u32) {
         self.info
             .as_ref()
-            .map_or((0, 0), |i| (u32::from(i.players), u32::from(i.max_players)))
+            .map_or((0, 0), |i| (i.players, i.max_players))
     }
 
     pub fn ping_avg(&self) -> Option<f64> {

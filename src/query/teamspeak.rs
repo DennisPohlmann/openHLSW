@@ -430,6 +430,8 @@ mod tests {
             ("My TS3", 2, 32)
         );
         assert!(s.info.passworded);
+        let big = parse_ts3("virtualserver_maxclients=4096", "", "");
+        assert_eq!(big.info.max_players, 4096);
         assert_eq!(s.players.len(), 2);
         assert_eq!(s.players[1].name, "Bob|X");
     }

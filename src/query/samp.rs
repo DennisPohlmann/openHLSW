@@ -139,7 +139,7 @@ pub fn parse_players(d: &[u8]) -> Vec<Player> {
             break;
         };
         out.push(Player {
-            index: id,
+            index: id.into(),
             name,
             score,
             ping: u32::try_from(ping).ok(),

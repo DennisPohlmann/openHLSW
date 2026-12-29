@@ -731,9 +731,9 @@ pub(crate) fn latin1(bytes: &[u8]) -> String {
     }
 }
 
-/// Counts at most 255 (the size of the player fields of [`ServerInfo`]).
-pub(crate) fn count(n: impl TryInto<u32>) -> u8 {
-    n.try_into().unwrap_or(0).min(255) as u8
+/// Player and slot counts (`u32`, as large as servers report them; too large gives 0).
+pub(crate) fn count(n: impl TryInto<u32>) -> u32 {
+    n.try_into().unwrap_or(0)
 }
 
 pub(crate) fn rules_from(pairs: impl IntoIterator<Item = (String, String)>) -> Vec<Rule> {

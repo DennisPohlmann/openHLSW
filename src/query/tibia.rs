@@ -109,7 +109,7 @@ mod tests {
                 s.info.players,
                 s.info.max_players
             ),
-            ("OT & Co", "world", 4, 255)
+            ("OT & Co", "world", 4, 900)
         );
         assert_eq!(s.info.game_port, Some(7172));
     }

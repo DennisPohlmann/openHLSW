@@ -507,7 +507,7 @@ impl Server {
         }
     }
 
-    fn humans(&self) -> u8 {
+    fn humans(&self) -> u32 {
         self.info
             .as_ref()
             .map_or(0, |i| i.players.saturating_sub(i.bots))
@@ -13459,8 +13459,8 @@ fn filter_matches(f: &crate::filter::ServerFilter, s: &Server, country: &str) ->
         map: info.map_or("", |i| i.map.as_str()),
         country,
         addons: &addons,
-        humans: u32::from(s.humans()),
-        max_players: info.map_or(0, |i| u32::from(i.max_players)),
+        humans: s.humans(),
+        max_players: info.map_or(0, |i| i.max_players),
         rule: &rule,
     })
 }

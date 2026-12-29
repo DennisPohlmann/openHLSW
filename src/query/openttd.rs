@@ -146,7 +146,7 @@ pub fn parse(p: &[u8]) -> Option<Status> {
             folder: "openttd".into(),
             version: revision,
             players: count(clients),
-            max_players: max_clients,
+            max_players: max_clients.into(),
             passworded: password,
             server_type: if dedicated { b'd' } else { b'l' },
             ..Default::default()

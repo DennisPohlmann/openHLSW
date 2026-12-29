@@ -24,9 +24,9 @@ pub struct ServerInfo {
     /// Game description, e.g. "Counter-Strike: Source".
     pub game: String,
     pub app_id: u16,
-    pub players: u8,
-    pub max_players: u8,
-    pub bots: u8,
+    pub players: u32,
+    pub max_players: u32,
+    pub bots: u32,
     /// 'd' dedicated, 'l' listen, 'p' SourceTV relay
     pub server_type: u8,
     /// 'l' Linux, 'w' Windows, 'm'/'o' macOS
@@ -103,7 +103,7 @@ impl ServerInfo {
 
 #[derive(Debug, Clone, Default)]
 pub struct Player {
-    pub index: u8,
+    pub index: u32,
     pub name: String,
     pub score: i32,
     /// Seconds connected.
@@ -501,9 +501,9 @@ pub fn parse_info(payload: &[u8]) -> Option<ServerInfo> {
         folder: r.string()?,
         game: r.string()?,
         app_id: r.u16()?,
-        players: r.u8()?,
-        max_players: r.u8()?,
-        bots: r.u8()?,
+        players: r.u8()?.into(),
+        max_players: r.u8()?.into(),
+        bots: r.u8()?.into(),
         server_type: r.u8()?,
         environment: r.u8()?,
         passworded: r.u8()? != 0,
@@ -553,8 +553,8 @@ fn parse_goldsrc_info(r: &mut Reader<'_>) -> Option<ServerInfo> {
         map: r.string()?,
         folder: r.string()?,
         game: r.string()?,
-        players: r.u8()?,
-        max_players: r.u8()?,
+        players: r.u8()?.into(),
+        max_players: r.u8()?.into(),
         protocol: r.u8()?,
         server_type: r.u8()?.to_ascii_lowercase(),
         environment: r.u8()?.to_ascii_lowercase(),
@@ -574,7 +574,7 @@ fn parse_goldsrc_info(r: &mut Reader<'_>) -> Option<ServerInfo> {
         r.u8()?;
     }
     info.vac = r.u8().is_some_and(|v| v != 0);
-    info.bots = r.u8().unwrap_or(0);
+    info.bots = r.u8().unwrap_or(0).into();
     info.app_id = match info.folder.to_ascii_lowercase().as_str() {
         "cstrike" => 10,
         "tfc" => 20,
@@ -599,7 +599,7 @@ pub fn parse_players(payload: &[u8]) -> Vec<Player> {
     while !r.at_end() {
         let parsed = (|| {
             Some(Player {
-                index: r.u8()?,
+                index: r.u8()?.into(),
                 name: r.string()?,
                 score: r.i32()?,
                 duration: r.f32()?,

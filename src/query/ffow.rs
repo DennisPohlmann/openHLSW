@@ -61,7 +61,7 @@ pub fn parse_info(d: &[u8]) -> Option<ServerInfo> {
         version,
         game_port: Some(game_port).filter(|&p| p > 0),
         players: count(*rest.get(2)?),
-        max_players: *rest.get(3)?,
+        max_players: (*rest.get(3)?).into(),
         server_type: *rest.get(4)?,
         environment: *rest.get(5)?,
         passworded: *rest.get(6)? != 0,

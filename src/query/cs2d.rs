@@ -72,9 +72,9 @@ pub fn parse_info(d: &[u8]) -> Option<Status> {
             map,
             game: mode_name.into(),
             folder: "cs2d".into(),
-            players,
-            max_players: max,
-            bots,
+            players: players.into(),
+            max_players: max.into(),
+            bots: bots.into(),
             passworded: flags & 1 != 0,
             server_type: b'd',
             ..Default::default()
@@ -106,7 +106,7 @@ pub fn parse_players(d: &[u8]) -> Vec<Player> {
         };
         i += 9;
         out.push(Player {
-            index: id,
+            index: id.into(),
             name,
             team: match team {
                 1 => "T".into(),

@@ -94,8 +94,8 @@ fn server(r: &[u8], pos: usize, long: bool) -> Option<Status> {
             game: "SCUM".into(),
             folder: "scum".into(),
             version: format!("1.{}.{}.{}.{}", v[5], v[4], v[3], build >> 4),
-            players: *r.get(pos + 9 + p)?,
-            max_players: *r.get(pos + 10 + p)?,
+            players: (*r.get(pos + 9 + p)?).into(),
+            max_players: (*r.get(pos + 10 + p)?).into(),
             server_type: b'd',
             ..Default::default()
         },

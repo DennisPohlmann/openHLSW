@@ -220,7 +220,7 @@ fn players_from_columns(fields: &[(String, Vec<String>)], team_names: &[String])
                 .cloned()
                 .unwrap_or(team);
             Player {
-                index: i as u8,
+                index: crate::query::count(i),
                 name: get(&["player", "name", "playername"], i).unwrap_or_default(),
                 score: get(&["score", "frags", "kills"], i)
                     .and_then(|v| v.parse().ok())
@@ -380,7 +380,7 @@ pub fn info_from_rules(rules: &[Rule]) -> ServerInfo {
             .map(|r| r.value.clone())
             .unwrap_or_default()
     };
-    let num = |k: &str| get(k).trim().parse::<u32>().unwrap_or(0).min(255) as u8;
+    let num = |k: &str| get(k).trim().parse::<u32>().unwrap_or(0);
     let gamename = get("gamename");
     let variant = get("gamevariant");
     let game = match gamename.to_ascii_lowercase().as_str() {
@@ -470,7 +470,7 @@ pub fn parse_players(data: &[u8]) -> Vec<Player> {
     }
     'rows: while count.is_none_or(|c| players.len() < c) {
         let mut p = Player {
-            index: players.len() as u8,
+            index: crate::query::count(players.len()),
             ..Default::default()
         };
         for (i, field) in fields.iter().enumerate() {
@@ -506,13 +506,13 @@ pub fn query_info(
     // Battlefield 2 counts only humans in numplayers; bots are flagged per player.
     let bots = reply.players.iter().filter(|p| p.bot).count();
     if bots > 0 {
-        info.bots = bots.min(255) as u8;
+        info.bots = crate::query::count(bots);
         info.players = info
             .players
             .saturating_add(info.bots)
-            .max(reply.players.len().min(255) as u8);
+            .max(crate::query::count(reply.players.len()));
     } else if !reply.players.is_empty() && info.players == 0 {
-        info.players = reply.players.len().min(255) as u8;
+        info.players = crate::query::count(reply.players.len());
     }
     Ok((info, meta))
 }
