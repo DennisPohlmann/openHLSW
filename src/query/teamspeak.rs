@@ -5,6 +5,7 @@
 //! The address holds the voice port; the query port is the usual one unless the address
 //! names it (`ip:voiceport:queryport`).
 
+use std::collections::HashSet;
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
@@ -294,7 +295,7 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
             ..Default::default()
         })
         .collect();
-    let channels = channellist
+    let mut channels: Vec<Channel> = channellist
         .split('|')
         .map(ts3_fields)
         .filter_map(|f| {
@@ -305,6 +306,11 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
             })
         })
         .collect();
+    // Spacers only draw lines in the TeamSpeak client; one with users or sub-channels stays.
+    let used: HashSet<u32> = (players.iter().filter_map(|p| p.channel))
+        .chain(channels.iter().map(|c| c.parent))
+        .collect();
+    channels.retain(|c| c.parent != 0 || !is_spacer(&c.name) || used.contains(&c.id));
     let num = |k: &str| get(k).parse::<u32>().unwrap_or(0);
     let platform = get("virtualserver_platform").to_ascii_lowercase();
     let info = ServerInfo {
@@ -335,6 +341,20 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
         rules: rules_from(pairs),
         channels,
     }
+}
+
+/// A TeamSpeak spacer name: `[spacer…]`, `[cspacer…]`, `[lspacer…]`, `[rspacer…]` or
+/// `[*spacer…]` at the start.
+fn is_spacer(name: &str) -> bool {
+    let Some(tag) = name
+        .strip_prefix('[')
+        .and_then(|n| n.split_once(']'))
+        .map(|t| t.0)
+    else {
+        return false;
+    };
+    let tag = tag.strip_prefix(['c', 'l', 'r', '*']).unwrap_or(tag);
+    tag.starts_with("spacer")
 }
 
 /// Two letters, else nothing (an empty `client_country` means the server does not know).
@@ -416,5 +436,36 @@ mod tests {
         assert!(s.info.passworded);
         assert_eq!(s.players.len(), 2);
         assert_eq!(s.players[1].name, "Bob|X");
+    }
+
+    #[test]
+    fn hides_empty_ts3_spacers() {
+        let info = "virtualserver_name=S";
+        let cl = "clid=1 cid=4 client_nickname=Alice client_type=0";
+        let ch = concat!(
+            "cid=1 pid=0 channel_name=[spacer]\\s═══\\sWELCOME\\s═══",
+            "|cid=2 pid=0 channel_name=[cspacer0]---",
+            "|cid=3 pid=0 channel_name=[*spacer1]x|cid=6 pid=3 channel_name=Sub",
+            "|cid=4 pid=0 channel_name=[rspacer]Busy",
+            "|cid=5 pid=0 channel_name=Lobby",
+            "|cid=7 pid=5 channel_name=[spacer]Nested"
+        );
+        let names: Vec<String> = parse_ts3(info, cl, ch)
+            .channels
+            .into_iter()
+            .map(|c| c.name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "[*spacer1]x",
+                "Sub",
+                "[rspacer]Busy",
+                "Lobby",
+                "[spacer]Nested"
+            ]
+        );
+        assert!(!is_spacer("[Spacer Room"));
+        assert!(!is_spacer("Room [spacer]"));
     }
 }
