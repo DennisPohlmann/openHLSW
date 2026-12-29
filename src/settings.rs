@@ -1108,7 +1108,7 @@ impl SettingsDialog {
                                 if let Some(icons) = icons {
                                     icons.show(
                                         ui,
-                                        crate::game_icons::icon_for_game(game.name),
+                                        crate::game_icons::icon_for_game(game.name, game.app_id),
                                         16.0,
                                     );
                                 }
@@ -1871,6 +1871,22 @@ fn plugins(ui: &mut Ui, p: &Palette) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every "My Games" entry shows the game picker's icon, and its icon file exists.
+    #[test]
+    fn my_games_icons_match_the_game_picker() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/games");
+        for g in GAMES {
+            let icon = crate::game_icons::icon_for_game(g.name, g.app_id);
+            if let Some(picker) = crate::games::GAMES.iter().find(|p| p.name == g.name) {
+                assert_eq!(icon, picker.icon, "{}", g.name);
+            } else {
+                assert!(g.app_id.is_some(), "{} is neither in the picker nor a Steam game", g.name);
+            }
+            let file = format!("{dir}/GameType_{icon}.ico");
+            assert!(std::path::Path::new(&file).exists(), "{}: no {file}", g.name);
+        }
+    }
 
     #[test]
     fn main_window_size_is_never_tiny() {
