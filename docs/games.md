@@ -145,7 +145,7 @@ On **your** side (where openHLSW runs) the log port must be reachable:
 | Quake 1/2/3, Doom 3, MoHAA | Call of Duty 1–5, Quake, ET, Urban Terror, Doom 3, Medal of Honor … | UDP on the game port (MoHAA: also GameSpy 1 on + 97) |
 | All-Seeing Eye | Far Cry, Multi Theft Auto | UDP game port + 123 |
 | Frostbite | Battlefield Bad Company 2, 3, 4, Hardline | **TCP** admin port: BC2 48888, BF3 / BF4 / Hardline game port + 22000 or 47200; the query needs no login |
-| TeamSpeak 2 / 3 | TeamSpeak | **TCP** query port 51234 (TS2) / 10011 (TS3, ServerQuery); the address holds the voice port. The channel list (`cl` / `channellist`, for the channel tree) is only asked for, in the same connection, while the server's details are shown. TS3 asks `clientlist -country` for the users' flags (no extra command). Empty TS3 spacer channels (`[spacer]`, `[cspacer]` …) are left out of the tree |
+| TeamSpeak 2 / 3 | TeamSpeak | **TCP** query port 51234 (TS2) / 10011 (TS3, ServerQuery); the address holds the voice port. The channel list (`cl` / `channellist`, for the channel tree) is only asked for, in the same connection, while the server's details are shown. TS3 asks `clientlist -country` for the users' flags (no extra command). Top-level TS3 spacer channels (`[spacer]`, `[cspacer]` …) are shown without their tag |
 | Mumble | Mumble | UDP ping on the voice port; users and channels (channel tree) only with the channel viewer on TCP 27800 |
 | Minecraft Java | Minecraft | **TCP** server list ping on the game port (25565) |
 | Minecraft Bedrock | Minecraft: Bedrock Edition | UDP RakNet ping on 19132 |
