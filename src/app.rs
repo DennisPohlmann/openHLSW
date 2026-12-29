@@ -11970,10 +11970,9 @@ fn rcon_password_grid(ui: &mut Ui, p: &Palette, s: &mut Server, actions: &mut Ve
             });
             if ui
                 .add(Button::new(tr!("Properties...")).min_size(egui::vec2(75.0, 18.0)))
-                .on_hover_text(tr!("Log port and public IP"))
                 .clicked()
             {
-                actions.push(Action::OpenSettings(SettingsTab::Connections));
+                actions.push(Action::OpenDialog(props_dialog(s)));
             }
             ui.end_row();
         });
