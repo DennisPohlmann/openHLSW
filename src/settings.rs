@@ -973,6 +973,9 @@ const GOLDSRC_PRESETS: &[(&str, &str, &str)] = &[
 /// 1: Tahoma 12 px, 2: Arial, 3: system font at 13 px.
 pub const APPEARANCE: u32 = 3;
 
+/// Size of the settings window, the same for every tab (inner size, in points).
+const SETTINGS_SIZE: [f32; 2] = [680.0, 500.0];
+
 /// State of an open settings dialog: a draft that is applied on OK / Apply.
 pub struct SettingsDialog {
     pub draft: Settings,
@@ -1021,60 +1024,76 @@ impl SettingsDialog {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            .fixed_size([640.0, 500.0])
+            .fixed_size(SETTINGS_SIZE)
             .show(ctx, |ui| {
-                if let Some(tab) = tab_strip(ui, p, &TABS, self.tab) {
-                    self.tab = tab;
-                }
-                ui.add_space(6.0);
-                egui::ScrollArea::vertical()
-                    .id_salt("settings_scroll")
-                    .max_height(430.0)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| match self.tab {
-                        SettingsTab::MyGames => self.my_games(ui, p, icons),
-                        SettingsTab::Startup => self.startup(ui, p, server_list),
-                        SettingsTab::Connecting => self.connecting(ui, p),
-                        SettingsTab::Rcon => self.rcon(ui, p),
-                        SettingsTab::Connections => self.connections(ui, p),
-                        SettingsTab::Plugins => plugins(ui, p),
-                        SettingsTab::Sounds => self.sounds(ui, p),
-                        SettingsTab::Mcp => self.mcp(ui, p),
-                        SettingsTab::Misc => self.misc(ui, p),
-                    });
-                ui.separator();
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let changed = self.draft != *current;
-                    if ui
-                        .add_enabled(
-                            changed,
-                            Button::new(tr!("Apply")).min_size(egui::vec2(75.0, 22.0)),
-                        )
-                        .clicked()
-                    {
-                        result = DialogResult::Apply(self.draft.clone());
-                    }
-                    if ui
-                        .add(Button::new(tr!("Cancel")).min_size(egui::vec2(75.0, 22.0)))
-                        .clicked()
-                    {
-                        result = DialogResult::Cancel;
-                    }
-                    if ui
-                        .add(
-                            Button::new(RichText::new(tr!("OK")).strong())
-                                .min_size(egui::vec2(75.0, 22.0)),
-                        )
-                        .clicked()
-                    {
-                        result = DialogResult::Ok(self.draft.clone());
-                    }
-                });
+                result = self.contents(ui, p, current, server_list, icons);
             });
         if !open {
             result = DialogResult::Cancel;
         }
         result
+    }
+
+    /// Everything inside the window: the tabs, the selected page and the buttons.
+    fn contents(
+        &mut self,
+        ui: &mut Ui,
+        p: &Palette,
+        current: &Settings,
+        server_list: &[String],
+        icons: Option<&crate::game_icons::GameIcons>,
+    ) -> DialogResult {
+        if let Some(tab) = tab_strip(ui, p, &TABS, self.tab) {
+            self.tab = tab;
+        }
+        ui.add_space(6.0);
+        // The page scrolls inside the fixed window; what is left below is for the buttons.
+        let footer = 22.0 + 6.0 + 2.0 * ui.spacing().item_spacing.y;
+        egui::ScrollArea::vertical()
+            .id_salt("settings_scroll")
+            .max_height((ui.available_height() - footer).min(430.0))
+            .auto_shrink([false, false])
+            .show(ui, |ui| match self.tab {
+                SettingsTab::MyGames => self.my_games(ui, p, icons),
+                SettingsTab::Startup => self.startup(ui, p, server_list),
+                SettingsTab::Connecting => self.connecting(ui, p),
+                SettingsTab::Rcon => self.rcon(ui, p),
+                SettingsTab::Connections => self.connections(ui, p),
+                SettingsTab::Plugins => plugins(ui, p),
+                SettingsTab::Sounds => self.sounds(ui, p),
+                SettingsTab::Mcp => self.mcp(ui, p),
+                SettingsTab::Misc => self.misc(ui, p),
+            });
+        ui.separator();
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let changed = self.draft != *current;
+            if ui
+                .add_enabled(
+                    changed,
+                    Button::new(tr!("Apply")).min_size(egui::vec2(75.0, 22.0)),
+                )
+                .clicked()
+            {
+                return DialogResult::Apply(self.draft.clone());
+            }
+            if ui
+                .add(Button::new(tr!("Cancel")).min_size(egui::vec2(75.0, 22.0)))
+                .clicked()
+            {
+                return DialogResult::Cancel;
+            }
+            if ui
+                .add(
+                    Button::new(RichText::new(tr!("OK")).strong())
+                        .min_size(egui::vec2(75.0, 22.0)),
+                )
+                .clicked()
+            {
+                return DialogResult::Ok(self.draft.clone());
+            }
+            DialogResult::Open
+        })
+        .inner
     }
 
     fn my_games(&mut self, ui: &mut Ui, p: &Palette, icons: Option<&crate::game_icons::GameIcons>) {
@@ -1617,7 +1636,7 @@ impl SettingsDialog {
                 );
                 ui.label(tr!("queries per second and server."));
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.add_space(indent);
                 ui.label(
                     RichText::new(tr!(
@@ -1715,7 +1734,7 @@ impl SettingsDialog {
                 .color(p.weak_text),
             );
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(tr!("Text smoothing:"));
                 crate::theme::combo("text_smoothing")
                     .selected_text(d.text_smoothing.label())
@@ -1890,6 +1909,46 @@ mod tests {
             let file = format!("{dir}/GameType_{icon}.ico");
             assert!(std::path::Path::new(&file).exists(), "{}: no {file}", g.name);
         }
+    }
+
+    /// Every tab fits the fixed settings window, so switching tabs never needs another size.
+    #[test]
+    fn every_settings_tab_fits_the_window() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx, crate::theme::Theme::default());
+        let p = crate::theme::Theme::default().palette();
+        let settings = Settings::default();
+        let size = egui::Vec2::from(SETTINGS_SIZE);
+        // Same margin as the native dialog window.
+        let inner = size - egui::vec2(16.0, 16.0);
+        let mut too_big = Vec::new();
+        for tab in TABS.iter().filter_map(|&(_, tab)| tab) {
+            let mut dialog = SettingsDialog::new(&settings, tab);
+            let mut used = egui::Vec2::ZERO;
+            // Tables settle their column widths in the frames after the first.
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::new().inner_margin(egui::Margin::same(8)))
+                        .show(ui, |ui| {
+                            used = ui
+                                .scope(|ui| dialog.contents(ui, &p, &settings, &[], None))
+                                .response
+                                .rect
+                                .size();
+                        });
+                });
+                out.textures_delta.clear();
+            }
+            if used.x > inner.x + 0.5 || used.y > inner.y + 0.5 {
+                too_big.push((tab, used));
+            }
+        }
+        assert!(too_big.is_empty(), "the window has {inner:?}, too small for {too_big:?}");
     }
 
     #[test]

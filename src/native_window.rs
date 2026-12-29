@@ -13,6 +13,8 @@ pub struct NativeWindow<'a> {
     title: String,
     open: Option<&'a mut bool>,
     resizable: bool,
+    /// Keeps `size` instead of fitting the content (dialogs with tabs of different sizes).
+    fixed: bool,
     size: Option<egui::Vec2>,
     margin: i8,
 }
@@ -24,6 +26,7 @@ impl<'a> NativeWindow<'a> {
             title: title.into(),
             open: None,
             resizable: false,
+            fixed: false,
             size: None,
             margin: 8,
         }
@@ -51,7 +54,9 @@ impl<'a> NativeWindow<'a> {
         self
     }
 
-    pub fn fixed_size(self, size: impl Into<egui::Vec2>) -> Self {
+    /// Always this size, whatever the content needs.
+    pub fn fixed_size(mut self, size: impl Into<egui::Vec2>) -> Self {
+        self.fixed = true;
         self.default_size(size)
     }
 
@@ -73,9 +78,11 @@ impl<'a> NativeWindow<'a> {
             title,
             open,
             resizable,
+            fixed,
             size,
             margin,
         } = self;
+        let fit = !resizable && !fixed;
         if open.as_deref() == Some(&false) {
             return None;
         }
@@ -90,7 +97,8 @@ impl<'a> NativeWindow<'a> {
             ctx.data(|d| d.get_temp(fix_id)).unwrap_or((0.0, None));
         let now = ctx.input(|i| i.time);
         let inner = match (size, measured) {
-            (_, Some(m)) if !resizable => m + egui::vec2(0.0, fix),
+            (Some(s), _) if fixed => s + egui::vec2(0.0, fix),
+            (_, Some(m)) if fit => m + egui::vec2(0.0, fix),
             (Some(s), _) if s.y > 0.0 => s,
             (Some(s), _) => egui::vec2(s.x, 200.0),
             (None, _) => egui::vec2(360.0, 160.0),
@@ -135,7 +143,7 @@ impl<'a> NativeWindow<'a> {
                 .show(ui, |ui| {
                     // Measured in its own scope: the panel itself always spans the window.
                     let used = ui.scope(|ui| content(ui)).response.rect.size();
-                    if !resizable {
+                    if fit {
                         let m = 2.0 * margin as f32;
                         let want = used + egui::vec2(m, m);
                         let want = egui::vec2(want.x.ceil(), want.y.ceil());
