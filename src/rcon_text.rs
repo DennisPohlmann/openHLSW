@@ -205,7 +205,7 @@ pub fn map_matches(pattern: &str, name: &str) -> bool {
 }
 
 /// One player line of RCON `status`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StatusPlayer {
     pub userid: u32,
     pub name: String,
