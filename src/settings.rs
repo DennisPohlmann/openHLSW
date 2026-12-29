@@ -1539,7 +1539,11 @@ impl SettingsDialog {
     fn sounds(&mut self, ui: &mut Ui, p: &Palette) {
         let d = &mut self.draft;
         group_box(ui, p, tr!("Sounds"), ui.available_width() - 20.0, |ui| {
-            ui.checkbox(&mut d.sounds_disabled, tr!("Disable sounds"));
+            // The stored field stays `sounds_disabled`, so existing settings keep their meaning.
+            let mut enabled = !d.sounds_disabled;
+            if ui.checkbox(&mut enabled, tr!("Enable sounds")).changed() {
+                d.sounds_disabled = !enabled;
+            }
             ui.add_space(4.0);
             ui.add_enabled_ui(!d.sounds_disabled, |ui| {
                 ui.allocate_ui(egui::vec2(ui.available_width(), 220.0), |ui| {
