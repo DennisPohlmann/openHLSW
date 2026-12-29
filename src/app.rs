@@ -12266,8 +12266,6 @@ fn star(ui: &mut Ui, size: f32) -> egui::Response {
     response
 }
 
-/// Password field: hidden passwords show round dots (●) with a little room between them,
-/// like Windows' password boxes, instead of egui's small bullets.
 /// Width of the labels and fields in the "New server" wizard.
 const FORM_LABEL: f32 = 150.0;
 const FORM_FIELD: f32 = 330.0;
@@ -12639,9 +12637,12 @@ fn game_facts(ui: &mut Ui, game: AddGame) {
         });
 }
 
+/// Password field: hidden passwords show round dots with a little room between them, like
+/// Windows' password boxes. The dots are painted as anti-aliased circles over invisible
+/// glyphs, because a small font glyph comes out pixelated; cursor and selection still work.
 fn password_field(ui: &mut Ui, text: &mut String, hide: bool, width: f32) -> egui::Response {
+    let font = TextStyle::Body.resolve(ui.style());
     let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, _wrap: f32| {
-        let font = TextStyle::Body.resolve(ui.style());
         let line_height = ui.fonts_mut(|f| f.row_height(&font));
         let dots = "\u{25CF}".repeat(buf.as_str().chars().count());
         let mut job = egui::text::LayoutJob::default();
@@ -12649,9 +12650,9 @@ fn password_field(ui: &mut Ui, text: &mut String, hide: bool, width: f32) -> egu
             &dots,
             0.0,
             egui::TextFormat {
-                font_id: egui::FontId::new((font.size * 0.62).round(), font.family),
-                color: ui.visuals().text_color(),
-                extra_letter_spacing: 1.5,
+                font_id: egui::FontId::new((font.size * 0.62).round(), font.family.clone()),
+                color: Color32::TRANSPARENT,
+                extra_letter_spacing: 3.0,
                 line_height: Some(line_height),
                 valign: Align::Center,
                 ..Default::default()
@@ -12666,7 +12667,24 @@ fn password_field(ui: &mut Ui, text: &mut String, hide: bool, width: f32) -> egu
     if hide {
         edit = edit.layouter(&mut layouter);
     }
-    ui.add(edit)
+    let out = edit.show(ui);
+    if hide {
+        let painter = ui.painter_at(out.text_clip_rect);
+        let color = if ui.is_enabled() {
+            ui.visuals().text_color()
+        } else {
+            ui.visuals().weak_text_color()
+        };
+        let radius = (font.size * 0.24).max(2.5);
+        for row in &out.galley.rows {
+            let y = out.galley_pos.y + row.rect().center().y;
+            for glyph in &row.glyphs {
+                let x = out.galley_pos.x + row.pos.x + glyph.pos.x + glyph.advance_width / 2.0;
+                painter.circle_filled(egui::pos2(x, y), radius, color);
+            }
+        }
+    }
+    out.response.response
 }
 
 /// Icon of a [`message_box`].
