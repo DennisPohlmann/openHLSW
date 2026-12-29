@@ -152,6 +152,9 @@ pub struct Player {
     /// Country the server reports for the player, ISO code in lower case ("de"; TeamSpeak 3),
     /// empty when unknown.
     pub country: String,
+    /// Voice servers: more about the user as (English label, value); an empty value is a
+    /// plain flag ("Microphone muted"). The UI translates the label.
+    pub details: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]

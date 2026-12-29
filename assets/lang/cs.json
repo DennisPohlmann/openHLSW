@@ -729,5 +729,17 @@
  "Game(s)": "Hra/hry",
  "Source": "Zdroj",
  "Crate": "Crate",
- "Time connected and ping": "Doba připojení a ping"
+ "Time connected and ping": "Doba připojení a ping",
+ "Away": "Pryč",
+ "Idle": "Nečinný",
+ "Talking": "Mluví",
+ "Microphone muted": "Mikrofon ztlumen",
+ "Sound muted": "Zvuk ztlumen",
+ "Recording": "Nahrává",
+ "Channel commander": "Velitel kanálu",
+ "Priority speaker": "Přednostní mluvčí",
+ "No microphone": "Bez mikrofonu",
+ "No sound device": "Bez zvukového zařízení",
+ "Platform": "Platforma",
+ "Admin": "Admin"
 }

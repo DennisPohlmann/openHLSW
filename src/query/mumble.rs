@@ -64,6 +64,32 @@ pub fn query_json(addr: SocketAddr, timeout: Duration) -> Result<(Status, QueryM
         .ok_or_else(|| QueryError::Protocol("Mumble: bad answer".into()))
 }
 
+/// What the channel viewer tells about a user (its comment is HTML: left out).
+fn details(u: &serde_json::Value) -> Vec<(String, String)> {
+    let on = |k: &str| u[k].as_bool().unwrap_or(false);
+    let mut d = Vec::new();
+    if let Some(s) = u["idlesecs"].as_u64().filter(|&s| s >= 60) {
+        d.push(super::detail("Idle", &super::hms(s)));
+    }
+    for (keys, label) in [
+        (&["mute", "selfMute", "suppress"][..], "Microphone muted"),
+        (&["deaf", "selfDeaf"][..], "Sound muted"),
+        (&["recording"][..], "Recording"),
+        (&["prioritySpeaker"][..], "Priority speaker"),
+    ] {
+        if keys.iter().any(|k| on(k)) {
+            d.push(super::detail(label, ""));
+        }
+    }
+    if let Some(os) = u["os"].as_str().filter(|s| !s.is_empty()) {
+        d.push(super::detail("Platform", os));
+    }
+    if let Some(r) = u["release"].as_str().filter(|s| !s.is_empty()) {
+        d.push(super::detail("Version", r));
+    }
+    d
+}
+
 pub fn parse_json(v: &serde_json::Value) -> Option<Status> {
     let mut players = Vec::new();
     let mut channels = Vec::new();
@@ -89,6 +115,7 @@ pub fn parse_json(v: &serde_json::Value) -> Option<Status> {
                 ping: u["tcpPing"].as_f64().map(|p| p as u32),
                 duration: u["onlinesecs"].as_f64().unwrap_or(0.0) as f32,
                 channel: Some(id),
+                details: details(u),
                 ..Default::default()
             });
         }
@@ -132,7 +159,7 @@ mod tests {
         );
 
         let v: serde_json::Value = serde_json::from_str(
-            r#"{"name":"Murmur","x_gtmurmur_max_users":20,"root":{"name":"Root","users":[{"name":"Alice","tcpPing":12.5,"onlinesecs":60}],"channels":[{"name":"Games","users":[{"name":"Bob"}],"channels":[]}]}}"#,
+            r#"{"name":"Murmur","x_gtmurmur_max_users":20,"root":{"name":"Root","users":[{"name":"Alice","tcpPing":12.5,"onlinesecs":60}],"channels":[{"name":"Games","users":[{"name":"Bob","selfMute":true,"idlesecs":61,"os":"Linux","release":"1.5.517"}],"channels":[]}]}}"#,
         )
         .unwrap();
         let s = parse_json(&v).unwrap();
@@ -146,5 +173,8 @@ mod tests {
             ("Games", 1)
         );
         assert_eq!(s.players[1].channel, Some(2));
+        let names: Vec<&str> = s.players[1].details.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(names, ["Idle", "Microphone muted", "Platform", "Version"]);
+        assert!(s.players[0].details.is_empty());
     }
 }

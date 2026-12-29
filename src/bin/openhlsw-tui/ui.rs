@@ -591,6 +591,14 @@ fn draw_channel_tree(f: &mut Frame, app: &mut App, area: Rect, focused: bool) {
                     if let Some(ms) = p.ping {
                         extra.push_str(&format!("  {ms} ms"));
                     }
+                    for (label, value) in &p.details {
+                        extra.push_str("  · ");
+                        extra.push_str(label);
+                        if !value.is_empty() {
+                            extra.push_str(": ");
+                            extra.push_str(value);
+                        }
+                    }
                     Line::from(vec![
                         Span::raw(indent),
                         Span::raw(flag(&p.country)),

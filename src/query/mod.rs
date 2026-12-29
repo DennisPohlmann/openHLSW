@@ -270,6 +270,22 @@ pub fn channel_tree(channels: &[Channel], players: &[Player]) -> Vec<(usize, Tre
     out
 }
 
+/// Seconds as `hh:mm:ss`, for the details of voice server users.
+pub fn hms(secs: u64) -> String {
+    format!("{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)
+}
+
+/// A user detail: label and a server-given text cut to 60 characters (away messages,
+/// comments: one line, not a wall of text).
+pub fn detail(label: &str, value: &str) -> (String, String) {
+    let one_line: String = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let value = match one_line.char_indices().nth(60) {
+        Some((i, _)) => format!("{}…", &one_line[..i]),
+        None => one_line,
+    };
+    (label.to_string(), value)
+}
+
 /// The server to ask.
 #[derive(Debug, Clone)]
 pub struct Target {
@@ -868,6 +884,14 @@ mod tests {
         // Duplicate ids must not repeat a channel forever.
         let dup = [ch(1, 0, "A"), ch(1, 1, "A again")];
         assert_eq!(channel_tree(&dup, &[]).len(), 2);
+    }
+
+    #[test]
+    fn user_detail_is_one_short_line() {
+        assert_eq!(detail("Away", " a\n b ").1, "a b");
+        let long = detail("Comment", &"x".repeat(70)).1;
+        assert_eq!(long.chars().count(), 61);
+        assert_eq!(hms(3725), "01:02:05");
     }
 
     #[test]

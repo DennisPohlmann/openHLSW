@@ -1006,6 +1006,9 @@ impl App {
                                 p.into_iter()
                                     .map(|mut p| {
                                         p.name = clean(&p.name);
+                                        for (_, v) in &mut p.details {
+                                            *v = clean(v);
+                                        }
                                         p
                                     })
                                     .collect()

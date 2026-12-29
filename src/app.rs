@@ -12130,6 +12130,19 @@ fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, flags: Option<&Flags>
                                 ui.label(RichText::new(extra.join("  ")).color(p.weak_text))
                                     .on_hover_text(tr!("Time connected and ping"));
                             }
+                            if !pl.details.is_empty() {
+                                let text = |(label, value): &(String, String)| {
+                                    let label = crate::i18n::t(label);
+                                    if value.is_empty() {
+                                        label.to_string()
+                                    } else {
+                                        format!("{label}: {value}")
+                                    }
+                                };
+                                let items: Vec<String> = pl.details.iter().map(text).collect();
+                                ui.label(RichText::new(items.join(" · ")).color(p.weak_text))
+                                    .on_hover_text(items.join("\n"));
+                            }
                         }
                     }
                 });

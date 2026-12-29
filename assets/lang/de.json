@@ -720,5 +720,17 @@
  "Source": "Herkunft",
  "Crate": "Crate",
  "Version": "Version",
- "Time connected and ping": "Verbindungsdauer und Ping"
+ "Time connected and ping": "Verbindungsdauer und Ping",
+ "Away": "Abwesend",
+ "Idle": "Untätig",
+ "Talking": "Spricht",
+ "Microphone muted": "Mikrofon stumm",
+ "Sound muted": "Ton stumm",
+ "Recording": "Nimmt auf",
+ "Channel commander": "Channel-Commander",
+ "Priority speaker": "Bevorzugter Sprecher",
+ "No microphone": "Kein Mikrofon",
+ "No sound device": "Kein Audiogerät",
+ "Platform": "Plattform",
+ "Admin": "Admin"
 }

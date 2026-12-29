@@ -1,5 +1,5 @@
 //! TeamSpeak 2 (TCP query port 51234: `sel <port>`, `si`, `pl`, `cl`) and TeamSpeak 3
-//! (ServerQuery, TCP port 10011: `use port=<port>`, `serverinfo`, `clientlist -country`,
+//! (ServerQuery, TCP port 10011: `use port=<port>`, `serverinfo`, `clientlist -country -times -away -voice -info`,
 //! `channellist`). The channel list (`cl`, `channellist`) is only asked for when
 //! `channels` is set (the details of this server are shown), in the same connection.
 //! The address holds the voice port; the query port is the usual one unless the address
@@ -112,6 +112,13 @@ pub fn parse_ts2(si: &str, pl: &str, cl: &str) -> Status {
             ping: ts2_get(row, "ping").parse().ok(),
             duration: ts2_get(row, "logintime").parse().unwrap_or(0.0),
             channel: ts2_get(row, "c_id").parse().ok(),
+            details: ts2_get(row, "idletime")
+                .parse::<u64>()
+                .ok()
+                .filter(|&s| s >= 60)
+                .map(|s| super::detail("Idle", &super::hms(s)))
+                .into_iter()
+                .collect(),
             ..Default::default()
         })
         .collect();
@@ -176,14 +183,19 @@ pub fn query_ts3(
     ts3_command(&mut s, &mut buf, &format!("use port={voice_port}"))?;
     let rtt = start.elapsed();
     let info = ts3_command(&mut s, &mut buf, "serverinfo")?;
-    let clients = ts3_command(&mut s, &mut buf, "clientlist -country").unwrap_or_default();
+    // More switches, not more commands: ServerQuery's flood protection counts commands.
+    let clients = ts3_command(&mut s, &mut buf, "clientlist -country -times -away -voice -info")
+        .unwrap_or_default();
     let list = if channels {
         ts3_command(&mut s, &mut buf, "channellist").unwrap_or_default()
     } else {
         String::new()
     };
     let _ = super::tcp_send(&mut s, b"quit\n");
-    Ok((parse_ts3(&info, &clients, &list), meta(rtt)))
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    Ok((parse_ts3(&info, &clients, &list, now), meta(rtt)))
 }
 
 /// A banned IP gets `error id=3329 msg=connection\sfailed,\syou\sare\sbanned …` instead of
@@ -262,7 +274,8 @@ fn ts3_unescape(v: &str) -> String {
     out
 }
 
-pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Status {
+/// `now`: Unix time, for how long the users are online (`client_lastconnected`).
+pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str, now: u64) -> Status {
     let pairs = ts3_fields(serverinfo);
     let get = |k: &str| {
         pairs
@@ -282,6 +295,12 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
             name: ts3_get(&f, "client_nickname").to_string(),
             channel: ts3_get(&f, "cid").parse().ok(),
             country: country_code(ts3_get(&f, "client_country")),
+            duration: ts3_get(&f, "client_lastconnected")
+                .parse::<u64>()
+                .ok()
+                .filter(|&t| t > 0)
+                .map_or(0.0, |t| now.saturating_sub(t) as f32),
+            details: ts3_details(&f),
             ..Default::default()
         })
         .collect();
@@ -336,6 +355,51 @@ fn spacer_text(name: &str) -> Option<&str> {
     tag.starts_with("spacer").then_some(text.trim_start())
 }
 
+/// What `clientlist -times -away -voice -info` tells about a user (no IP, no unique id).
+fn ts3_details(f: &[(String, String)]) -> Vec<(String, String)> {
+    let get = |k: &str| ts3_get(f, k);
+    let on = |k: &str| get(k) == "1";
+    let mut d = Vec::new();
+    if on("client_away") {
+        d.push(super::detail("Away", get("client_away_message")));
+    }
+    if let Ok(ms) = get("client_idle_time").parse::<u64>()
+        && ms >= 60_000
+    {
+        d.push(super::detail("Idle", &super::hms(ms / 1000)));
+    }
+    for (key, label) in [
+        ("client_flag_talking", "Talking"),
+        ("client_input_muted", "Microphone muted"),
+        ("client_output_muted", "Sound muted"),
+        ("client_is_recording", "Recording"),
+        ("client_is_channel_commander", "Channel commander"),
+        ("client_is_priority_speaker", "Priority speaker"),
+    ] {
+        if on(key) {
+            d.push(super::detail(label, ""));
+        }
+    }
+    // Hardware off: the user has no microphone / no sound device switched on.
+    if get("client_input_hardware") == "0" {
+        d.push(super::detail("No microphone", ""));
+    }
+    if get("client_output_hardware") == "0" {
+        d.push(super::detail("No sound device", ""));
+    }
+    let platform = get("client_platform");
+    if !platform.is_empty() {
+        d.push(super::detail("Platform", platform));
+    }
+    // "3.6.2 [Build: 1695203293]": the build number says nothing to people.
+    let version = get("client_version");
+    let version = version.split(" [").next().unwrap_or(version);
+    if !version.is_empty() {
+        d.push(super::detail("Version", version));
+    }
+    d
+}
+
 /// Two letters, else nothing (an empty `client_country` means the server does not know).
 fn country_code(v: &str) -> String {
     if v.len() == 2 && v.bytes().all(|b| b.is_ascii_alphabetic()) {
@@ -359,10 +423,12 @@ mod tests {
     #[test]
     fn parses_ts2() {
         let si = "server_name=My TS2\r\nserver_platform=Linux\r\nserver_currentusers=2\r\nserver_maxusers=50\r\nserver_password=0";
-        let pl = "p_id\tc_id\tping\tlogintime\tnick\r\n1\t1\t40\t300\t\"Alice\"\r\n2\t1\t55\t20\t\"Bob\"";
+        let pl = "p_id\tc_id\tping\tlogintime\tidletime\tnick\r\n1\t1\t40\t300\t90\t\"Alice\"\r\n2\t1\t55\t20\t5\t\"Bob\"";
         let cl = "id\tcodec\tparent\torder\tmaxusers\tname\tflags\tpassword\ttopic\r\n1\t1\t-1\t0\t0\t\"Lobby\"\tR\t0\t\"\"\r\n2\t1\t1\t0\t0\t\"Games\"\tR\t0\t\"\"";
         let s = parse_ts2(si, pl, cl);
         assert_eq!(s.players[1].channel, Some(1));
+        assert_eq!(s.players[0].details, [("Idle".to_string(), "00:01:30".to_string())]);
+        assert!(s.players[1].details.is_empty());
         assert_eq!(
             s.channels[1],
             Channel {
@@ -397,23 +463,39 @@ mod tests {
     #[test]
     fn parses_ts3() {
         let info = "virtualserver_name=My\\sTS3 virtualserver_maxclients=32 virtualserver_clientsonline=3 virtualserver_queryclientsonline=1 virtualserver_platform=Linux virtualserver_flag_password=1";
-        let cl = "clid=1 cid=1 client_database_id=1 client_nickname=Alice client_type=0 client_country=DE|clid=2 cid=1 client_database_id=2 client_nickname=serveradmin client_type=1|clid=3 cid=2 client_database_id=3 client_nickname=Bob\\pX client_type=0";
+        let cl = "clid=1 cid=1 client_database_id=1 client_nickname=Alice client_type=0 client_country=DE client_away=1 client_away_message=bin\\sgleich\\szurück client_idle_time=125000 client_lastconnected=1000 client_input_muted=1 client_output_muted=0 client_input_hardware=1 client_output_hardware=1 client_flag_talking=0 client_platform=Windows client_version=3.6.2\\s[Build:\\s1695203293]|clid=2 cid=1 client_database_id=2 client_nickname=serveradmin client_type=1|clid=3 cid=2 client_database_id=3 client_nickname=Bob\\pX client_type=0";
         let ch = "cid=1 pid=0 channel_order=0 channel_name=Default\\sChannel total_clients=2|cid=2 pid=1 channel_order=0 channel_name=AFK total_clients=1";
-        let s = parse_ts3(info, cl, ch);
+        let s = parse_ts3(info, cl, ch, 0);
         assert_eq!(s.players[1].channel, Some(2));
         assert_eq!((s.players[0].country.as_str(), s.players[1].country.as_str()), ("de", ""));
         assert_eq!(country_code("<b>"), "");
+        let alice = &parse_ts3(info, cl, ch, 1060).players[0];
+        assert_eq!(alice.duration, 60.0);
+        let d = |l: &str, v: &str| (l.to_string(), v.to_string());
+        assert_eq!(
+            alice.details,
+            [
+                d("Away", "bin gleich zurück"),
+                d("Idle", "00:02:05"),
+                d("Microphone muted", ""),
+                d("Platform", "Windows"),
+                d("Version", "3.6.2"),
+            ]
+        );
+        // Bob sends none of the extra fields: no details, no time.
+        assert!(s.players[1].details.is_empty());
+        assert_eq!(s.players[1].duration, 0.0);
         assert_eq!(
             (s.channels[0].name.as_str(), s.channels[1].parent),
             ("Default Channel", 1)
         );
-        assert!(parse_ts3(info, cl, "").channels.is_empty());
+        assert!(parse_ts3(info, cl, "", 0).channels.is_empty());
         assert_eq!(
             (s.info.name.as_str(), s.info.players, s.info.max_players),
             ("My TS3", 2, 32)
         );
         assert!(s.info.passworded);
-        let big = parse_ts3("virtualserver_maxclients=4096", "", "");
+        let big = parse_ts3("virtualserver_maxclients=4096", "", "", 0);
         assert_eq!(big.info.max_players, 4096);
         assert_eq!(s.players.len(), 2);
         assert_eq!(s.players[1].name, "Bob|X");
@@ -431,7 +513,7 @@ mod tests {
             "|cid=5 pid=0 channel_name=Lobby",
             "|cid=7 pid=5 channel_name=[spacer]Nested"
         );
-        let names: Vec<String> = parse_ts3(info, cl, ch)
+        let names: Vec<String> = parse_ts3(info, cl, ch, 0)
             .channels
             .into_iter()
             .map(|c| c.name)

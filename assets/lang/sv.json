@@ -724,5 +724,17 @@
  "Source": "Källa",
  "Crate": "Crate",
  "Version": "Version",
- "Time connected and ping": "Tid ansluten och ping"
+ "Time connected and ping": "Tid ansluten och ping",
+ "Away": "Borta",
+ "Idle": "Inaktiv",
+ "Talking": "Pratar",
+ "Microphone muted": "Mikrofon avstängd",
+ "Sound muted": "Ljud avstängt",
+ "Recording": "Spelar in",
+ "Channel commander": "Kanalbefälhavare",
+ "Priority speaker": "Prioriterad talare",
+ "No microphone": "Ingen mikrofon",
+ "No sound device": "Ingen ljudenhet",
+ "Platform": "Plattform",
+ "Admin": "Admin"
 }

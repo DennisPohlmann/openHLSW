@@ -711,5 +711,17 @@
  "Game(s)": "Spel(len)",
  "Source": "Herkomst",
  "Crate": "Crate",
- "Time connected and ping": "Verbindingstijd en ping"
+ "Time connected and ping": "Verbindingstijd en ping",
+ "Away": "Afwezig",
+ "Idle": "Inactief",
+ "Talking": "Praat",
+ "Microphone muted": "Microfoon gedempt",
+ "Sound muted": "Geluid gedempt",
+ "Recording": "Neemt op",
+ "Channel commander": "Kanaalcommandant",
+ "Priority speaker": "Prioriteitsspreker",
+ "No microphone": "Geen microfoon",
+ "No sound device": "Geen geluidsapparaat",
+ "Platform": "Platform",
+ "Admin": "Admin"
 }

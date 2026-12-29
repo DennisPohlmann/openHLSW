@@ -732,5 +732,17 @@
  "Game(s)": "Gra/gry",
  "Source": "Źródło",
  "Crate": "Crate",
- "Time connected and ping": "Czas połączenia i ping"
+ "Time connected and ping": "Czas połączenia i ping",
+ "Away": "Zaraz wracam",
+ "Idle": "Bezczynny",
+ "Talking": "Mówi",
+ "Microphone muted": "Mikrofon wyciszony",
+ "Sound muted": "Dźwięk wyciszony",
+ "Recording": "Nagrywa",
+ "Channel commander": "Dowódca kanału",
+ "Priority speaker": "Mówca priorytetowy",
+ "No microphone": "Brak mikrofonu",
+ "No sound device": "Brak urządzenia audio",
+ "Platform": "Platforma",
+ "Admin": "Admin"
 }

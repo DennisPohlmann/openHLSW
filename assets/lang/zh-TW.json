@@ -748,5 +748,17 @@
  "Game(s)": "遊戲",
  "Source": "來源",
  "Crate": "Crate",
- "Time connected and ping": "連線時間與延遲"
+ "Time connected and ping": "連線時間與延遲",
+ "Away": "離開",
+ "Idle": "閒置",
+ "Talking": "正在說話",
+ "Microphone muted": "麥克風已靜音",
+ "Sound muted": "聲音已靜音",
+ "Recording": "正在錄音",
+ "Channel commander": "頻道指揮官",
+ "Priority speaker": "優先發言者",
+ "No microphone": "無麥克風",
+ "No sound device": "無音訊裝置",
+ "Platform": "平台",
+ "Admin": "管理員"
 }

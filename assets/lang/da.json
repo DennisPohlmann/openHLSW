@@ -709,5 +709,17 @@
  "Source": "Kilde",
  "Crate": "Crate",
  "Version": "Version",
- "Time connected and ping": "Tid forbundet og ping"
+ "Time connected and ping": "Tid forbundet og ping",
+ "Away": "Væk",
+ "Idle": "Inaktiv",
+ "Talking": "Taler",
+ "Microphone muted": "Mikrofon slået fra",
+ "Sound muted": "Lyd slået fra",
+ "Recording": "Optager",
+ "Channel commander": "Kanalkommandør",
+ "Priority speaker": "Prioriteret taler",
+ "No microphone": "Ingen mikrofon",
+ "No sound device": "Ingen lydenhed",
+ "Platform": "Platform",
+ "Admin": "Admin"
 }

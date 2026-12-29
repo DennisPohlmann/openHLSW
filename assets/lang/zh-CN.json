@@ -748,5 +748,17 @@
  "Game(s)": "游戏",
  "Source": "来源",
  "Crate": "Crate",
- "Time connected and ping": "连接时长和延迟"
+ "Time connected and ping": "连接时长和延迟",
+ "Away": "离开",
+ "Idle": "空闲",
+ "Talking": "正在说话",
+ "Microphone muted": "麦克风已静音",
+ "Sound muted": "声音已静音",
+ "Recording": "正在录音",
+ "Channel commander": "频道指挥官",
+ "Priority speaker": "优先发言者",
+ "No microphone": "无麦克风",
+ "No sound device": "无音频设备",
+ "Platform": "平台",
+ "Admin": "管理员"
 }

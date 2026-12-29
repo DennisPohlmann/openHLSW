@@ -748,5 +748,17 @@
  "Game(s)": "Игра(ы)",
  "Source": "Источник",
  "Crate": "Crate",
- "Time connected and ping": "Время подключения и пинг"
+ "Time connected and ping": "Время подключения и пинг",
+ "Away": "Отошёл",
+ "Idle": "Бездействует",
+ "Talking": "Говорит",
+ "Microphone muted": "Микрофон выключен",
+ "Sound muted": "Звук выключен",
+ "Recording": "Записывает",
+ "Channel commander": "Командир канала",
+ "Priority speaker": "Приоритетный голос",
+ "No microphone": "Нет микрофона",
+ "No sound device": "Нет звукового устройства",
+ "Platform": "Платформа",
+ "Admin": "Админ"
 }

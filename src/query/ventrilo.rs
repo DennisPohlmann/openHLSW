@@ -159,6 +159,16 @@ pub fn parse(text: &str) -> Status {
                 ping: get("PING").and_then(|v| v.parse().ok()),
                 duration: get("SEC").and_then(|v| v.parse().ok()).unwrap_or(0.0),
                 channel: get("CID").and_then(|v| v.parse().ok()),
+                details: {
+                    let mut d = Vec::new();
+                    if get("ADMIN") == Some("1") {
+                        d.push(super::detail("Admin", ""));
+                    }
+                    if let Some(c) = get("COMM").map(unescape).filter(|c| !c.is_empty()) {
+                        d.push(super::detail("Comment", &c));
+                    }
+                    d
+                },
                 ..Default::default()
             });
         } else {
@@ -202,7 +212,7 @@ mod tests {
 
     #[test]
     fn scramble_round_trip_and_parse() {
-        let body = b"NAME: Vent%20Srv\nMAXCLIENTS: 20\nCLIENTCOUNT: 1\nAUTH: 0\nCLIENT: ADMIN=0,CID=0,PING=42,SEC=90,NAME=Alice\nCHANNEL: CID=1,PID=0,PROT=0,NAME=Raid%20A,COMM=\nCLIENT: ADMIN=0,CID=1,PING=5,SEC=9,NAME=Bob\n";
+        let body = b"NAME: Vent%20Srv\nMAXCLIENTS: 20\nCLIENTCOUNT: 1\nAUTH: 0\nCLIENT: ADMIN=0,CID=0,PING=42,SEC=90,NAME=Alice\nCHANNEL: CID=1,PID=0,PROT=0,NAME=Raid%20A,COMM=\nCLIENT: ADMIN=1,CID=1,PING=5,SEC=9,NAME=Bob,COMM=back%20soon\n";
         // An answer looks like a request with zero in the "zero" field.
         let packet = encrypt(STATUS, body, [7, 3, 200, 11]);
         let (total, num, plain) = decrypt(&packet).unwrap();
@@ -228,6 +238,14 @@ mod tests {
         assert_eq!(
             (s.players[0].channel, s.players[1].channel),
             (Some(0), Some(1))
+        );
+        assert!(s.players[0].details.is_empty());
+        assert_eq!(
+            s.players[1].details,
+            [
+                ("Admin".to_string(), String::new()),
+                ("Comment".to_string(), "back soon".to_string())
+            ]
         );
     }
 }

@@ -743,5 +743,17 @@
  "Game(s)": "Peli(t)",
  "Source": "Lähde",
  "Crate": "Crate",
- "Time connected and ping": "Yhteysaika ja ping"
+ "Time connected and ping": "Yhteysaika ja ping",
+ "Away": "Poissa",
+ "Idle": "Joutilas",
+ "Talking": "Puhuu",
+ "Microphone muted": "Mikrofoni mykistetty",
+ "Sound muted": "Ääni mykistetty",
+ "Recording": "Nauhoittaa",
+ "Channel commander": "Kanavan komentaja",
+ "Priority speaker": "Etusijapuhuja",
+ "No microphone": "Ei mikrofonia",
+ "No sound device": "Ei äänilaitetta",
+ "Platform": "Alusta",
+ "Admin": "Ylläpitäjä"
 }

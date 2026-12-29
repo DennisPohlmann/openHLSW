@@ -738,5 +738,17 @@
  "Game(s)": "Játék(ok)",
  "Source": "Forrás",
  "Crate": "Crate",
- "Time connected and ping": "Csatlakozási idő és ping"
+ "Time connected and ping": "Csatlakozási idő és ping",
+ "Away": "Távol",
+ "Idle": "Tétlen",
+ "Talking": "Beszél",
+ "Microphone muted": "Mikrofon némítva",
+ "Sound muted": "Hang némítva",
+ "Recording": "Rögzít",
+ "Channel commander": "Csatornaparancsnok",
+ "Priority speaker": "Elsőbbségi beszélő",
+ "No microphone": "Nincs mikrofon",
+ "No sound device": "Nincs hangeszköz",
+ "Platform": "Platform",
+ "Admin": "Admin"
 }

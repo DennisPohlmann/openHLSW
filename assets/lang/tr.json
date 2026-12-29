@@ -736,5 +736,17 @@
  "Game(s)": "Oyun(lar)",
  "Source": "Kaynak",
  "Crate": "Crate",
- "Time connected and ping": "Bağlı kalma süresi ve ping"
+ "Time connected and ping": "Bağlı kalma süresi ve ping",
+ "Away": "Uzakta",
+ "Idle": "Boşta",
+ "Talking": "Konuşuyor",
+ "Microphone muted": "Mikrofon kapalı",
+ "Sound muted": "Ses kapalı",
+ "Recording": "Kaydediyor",
+ "Channel commander": "Kanal komutanı",
+ "Priority speaker": "Öncelikli konuşmacı",
+ "No microphone": "Mikrofon yok",
+ "No sound device": "Ses aygıtı yok",
+ "Platform": "Platform",
+ "Admin": "Yönetici"
 }

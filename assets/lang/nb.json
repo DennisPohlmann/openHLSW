@@ -718,5 +718,17 @@
  "Game(s)": "Spill",
  "Source": "Kilde",
  "Crate": "Crate",
- "Time connected and ping": "Tid tilkoblet og ping"
+ "Time connected and ping": "Tid tilkoblet og ping",
+ "Away": "Borte",
+ "Idle": "Inaktiv",
+ "Talking": "Snakker",
+ "Microphone muted": "Mikrofon dempet",
+ "Sound muted": "Lyd dempet",
+ "Recording": "Tar opp",
+ "Channel commander": "Kanalkommandør",
+ "Priority speaker": "Prioritert taler",
+ "No microphone": "Ingen mikrofon",
+ "No sound device": "Ingen lydenhet",
+ "Platform": "Plattform",
+ "Admin": "Admin"
 }
