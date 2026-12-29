@@ -220,6 +220,9 @@ Rcon Config, Console, Chat, Ban List and Change Level, connected to a local test
   position, size and maximized or not ("Restore" gives the normal size and place you last
   chose; a window on a monitor that is gone is centered on the main one). Maximized and
   normal window each remember their own panel layout, saved right after you drag a border.
+- Sorting and place are kept over a restart: the sort column and direction of the server,
+  players and rules lists, the open tab, the selected server (Settings → Startup) and how
+  far the lists were scrolled come back as they were when the program was closed.
 - Dialogs (questions such as "Delete ...?" or "Change level?") are modal like HLSW's: while
   one is open, the window it came from takes no clicks, and clicking that window brings the
   dialog back in front (Windows, macOS, X11; on Wayland the dialog asks for attention instead).

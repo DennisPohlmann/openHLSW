@@ -878,6 +878,25 @@ const SERVER_COLUMNS: [(Col, &str, f32); 14] = [
     (Col::Comment, "Comment", 120.0),
 ];
 
+/// Name of a server list sort column in the config: its title, the sort-only ones by name.
+fn col_key(col: Col) -> &'static str {
+    match col {
+        Col::GameName => "Game+Name",
+        Col::GameAddress => "Game+Addr",
+        _ => SERVER_COLUMNS
+            .iter()
+            .find(|c| c.0 == col)
+            .map_or("#", |c| c.1),
+    }
+}
+
+fn col_from_key(key: &str) -> Option<Col> {
+    [Col::GameName, Col::GameAddress]
+        .into_iter()
+        .chain(SERVER_COLUMNS.iter().map(|c| c.0))
+        .find(|&col| col_key(col) == key)
+}
+
 /// Players are sorted by the title of a column.
 type PlayerCol = &'static str;
 
@@ -2019,6 +2038,10 @@ pub struct OpenHlswApp {
     /// The MCP server for AI clients while it is switched on (Settings → MCP), or why
     /// it could not start.
     mcp: Option<Result<openhlsw::mcp::McpServer, String>>,
+    /// Sorting and tab as last written to the config (saved again at exit when changed).
+    saved_list_state: config::ListState,
+    /// Tab open when the program was closed: opened in the first frame, like a click on it.
+    restore_tab: Option<Tab>,
 }
 
 /// Find bar of the Rcon console.
@@ -2185,12 +2208,29 @@ impl OpenHlswApp {
                 at: Instant::now(),
                 rate: (0, 0),
             },
-            sort: (Col::Index, true),
-            player_sort: ("#", true),
+            sort: config
+                .list_state
+                .server_sort
+                .as_ref()
+                .and_then(|(key, asc)| Some((col_from_key(key)?, *asc)))
+                .unwrap_or((Col::Index, true)),
+            player_sort: config
+                .list_state
+                .player_sort
+                .as_ref()
+                .and_then(|(key, asc)| {
+                    let col = PLAYER_COLUMNS.iter().find(|c| c.0 == key)?;
+                    Some((col.0, *asc))
+                })
+                .unwrap_or(("#", true)),
             player_filter: String::new(),
             player_sel: Selection::default(),
             rule_sel: Selection::default(),
-            rule_sort: (0, true),
+            rule_sort: config
+                .list_state
+                .rule_sort
+                .filter(|(col, _)| *col <= 2)
+                .unwrap_or((0, true)),
             rules_filter: String::new(),
             tab: Tab::RconConfig,
             console_input: String::new(),
@@ -2216,6 +2256,12 @@ impl OpenHlswApp {
             lan_search: None,
             mcp: None,
             find: None,
+            saved_list_state: config.list_state.clone(),
+            restore_tab: config
+                .list_state
+                .tab
+                .as_deref()
+                .and_then(|name| TABS.iter().find(|t| t.0 == name)?.1),
         };
 
         app.add_saved_servers(&config.servers, true);
@@ -3765,6 +3811,16 @@ impl OpenHlswApp {
         }
     }
 
+    fn list_state(&self) -> config::ListState {
+        let tab = TABS.iter().find(|t| t.1 == Some(self.tab)).map(|t| t.0);
+        config::ListState {
+            server_sort: Some((col_key(self.sort.0).into(), self.sort.1)),
+            player_sort: Some((self.player_sort.0.into(), self.player_sort.1)),
+            rule_sort: Some(self.rule_sort),
+            tab: tab.map(Into::into),
+        }
+    }
+
     fn save_config(&mut self) {
         let config = Config {
             servers: self.servers.iter().map(Self::saved_server).collect(),
@@ -3776,10 +3832,12 @@ impl OpenHlswApp {
                 .selected
                 .and_then(|id| self.server(id))
                 .map(|s| s.address.to_string()),
+            list_state: self.list_state(),
             hide_rcon_password: self.legacy_hide_password,
             auto_update_status: self.legacy_auto_update_status,
             settings: self.settings.clone(),
         };
+        self.saved_list_state = config.list_state.clone();
         if let Err(e) = config::save(&config) {
             self.status_message = tr!("Could not save settings: {e}", e = e);
         }
@@ -4857,7 +4915,7 @@ impl eframe::App for OpenHlswApp {
         if self.iddb_dirty {
             self.save_iddb();
         }
-        if self.window_changed_at.take().is_some() {
+        if self.window_changed_at.take().is_some() || self.list_state() != self.saved_list_state {
             self.save_config();
         }
         // Remove the forwarding in the router again.
@@ -4882,6 +4940,9 @@ impl eframe::App for OpenHlswApp {
         #[cfg(windows)]
         crate::win_focus::restore_keyboard_focus();
         self.process_events();
+        if let Some(tab) = self.restore_tab.take() {
+            self.apply(Action::SwitchTab(tab), ctx);
+        }
         self.tick(ctx);
     }
 
@@ -13547,6 +13608,17 @@ fn status_line(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sort_columns_round_trip_through_the_config() {
+        let cols = [Col::GameName, Col::GameAddress]
+            .into_iter()
+            .chain(SERVER_COLUMNS.iter().map(|c| c.0));
+        for col in cols {
+            assert!(col_from_key(col_key(col)) == Some(col));
+        }
+        assert!(col_from_key("no such column").is_none());
+    }
 
     #[test]
     fn game_search_and_arrows() {

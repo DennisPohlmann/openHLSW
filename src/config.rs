@@ -24,6 +24,8 @@ pub struct Config {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub console_history: Vec<String>,
     pub selected: Option<String>,
+    /// How the lists were sorted and which tab was open when the program was closed.
+    pub list_state: ListState,
     /// The old global "Hide": only fills in servers of a config written before the RCON
     /// settings were kept per server (each server keeps its own in [`SavedServer`]). New
     /// servers always start with Hide on.
@@ -43,11 +45,29 @@ impl Default for Config {
             connect_log: Vec::new(),
             console_history: Vec::new(),
             selected: None,
+            list_state: ListState::default(),
             hide_rcon_password: true,
             auto_update_status: true,
             settings: Settings::default(),
         }
     }
+}
+
+/// Sort column and ascending of the server, players and rules lists, and the open tab;
+/// `None` = the default. Columns and tabs by their (untranslated) titles, so a name this
+/// version does not know just falls back to the default.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ListState {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_sort: Option<(String, bool)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub player_sort: Option<(String, bool)>,
+    /// Rules list: 0 = server order, 1 = key, 2 = value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rule_sort: Option<(usize, bool)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tab: Option<String>,
 }
 
 pub const DEFAULT_LIST_NAME: &str = "Custom server list";
