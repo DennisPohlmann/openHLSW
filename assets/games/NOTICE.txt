@@ -24,3 +24,18 @@ GameType_Minecraft.ico is the Minecraft icon of the open-source launcher Prism L
 
 The icons listed with "Steam client icon" under "Source" are the icons their
 publishers show for these games in Steam. The same notice applies to them.
+
+The operating system icons (OS_*.ico), shown after the server type in the server info,
+are listed with their source and license in ICONS.tsv; their SVG sources are in
+assets/icon-sources/os. Linux: the original Tux, File:Tux.svg from Wikimedia Commons
+(https://commons.wikimedia.org/wiki/File:Tux.svg), unchanged and only scaled. Tux was
+drawn by Larry Ewing (lewing@isc.tamu.edu) with The GIMP; the copyright holder allows
+anyone to use it for any purpose, provided that the copyright holder is properly
+attributed. The vector version is by Simon Budig (his README, which has to be included
+with the drawing, is listed below) and Garrett LeSage (CC0-1.0). FreeBSD, iOS and
+macOS (Apple logo): Simple Icons (https://github.com/simple-icons/simple-icons, project
+under CC0-1.0; the logos are trademarks of their respective owners).
+Android: Simple Icons; the Android robot is reproduced or modified from work created and
+shared by Google and used according to terms described in the Creative Commons 3.0
+Attribution License. Windows: four squares drawn for openHLSW. Linux, Windows, macOS,
+Apple, iOS, FreeBSD and Android and their logos are trademarks of their respective owners.

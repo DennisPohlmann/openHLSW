@@ -156,7 +156,8 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   to the end of the list.
 
 **Server, players and rules**
-- Server info with game icon and HLSW's ping graph (fixed scale, green → yellow → red);
+- Server info with game icon, an icon of the server's operating system (Linux, Windows,
+  macOS, FreeBSD, Android, iOS; only when the server reports it) and HLSW's ping graph (fixed scale, green → yellow → red);
   right-click a value (name, address, map, …) to copy it, its line or all details.
 - Players with country flag and – via RCON `status` – ping, loss, Steam ID and IP;
   Battlefield 2 score, deaths, skill, team and bots straight from the query.
@@ -488,7 +489,11 @@ Copyright (C) 2026 the openHLSW contributors.
 
 The game icons in `assets/games/` are **not** covered by this license: they show logos and
 artwork of the respective games, all rights belong to their owners, see
-[`assets/games/NOTICE.txt`](assets/games/NOTICE.txt). The country flags are public domain
+[`assets/games/NOTICE.txt`](assets/games/NOTICE.txt). The operating system icons
+(`assets/games/OS_*.ico`): Apple, iOS, FreeBSD and Android from Simple Icons (project under
+CC0-1.0, the logos are trademarks of their owners; Android CC-BY-3.0, Google), the original
+Tux by Larry Ewing and The GIMP (Wikimedia Commons, free use with attribution; vector version
+by Simon Budig and Garrett LeSage, see the notice) and a Windows icon drawn for openHLSW. The country flags are public domain
 (`assets/FLAGS-LICENSE.txt`). The modified egui crates in `vendor/` are under MIT or
 Apache-2.0; the console tool uses ratatui and crossterm (MIT). openHLSW includes no fonts. openHLSW is not affiliated with the original HLSW or
 with any game publisher. The license and these notices are also shown in the program under

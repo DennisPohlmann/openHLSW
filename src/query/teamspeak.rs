@@ -9,7 +9,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
 use super::{Channel, Status, count, meta, rules_from};
-use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo};
+use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo, environment_from};
 
 // --------------------------------------------------------------------------
 // TeamSpeak 2
@@ -137,16 +137,7 @@ pub fn parse_ts2(si: &str, pl: &str, cl: &str) -> Status {
         max_players: count(get("server_maxusers").parse::<u32>().unwrap_or(0)),
         passworded: get("server_password") == "1",
         version: get("server_version"),
-        environment: if get("server_platform").to_ascii_lowercase().contains("win") {
-            b'w'
-        } else if get("server_platform")
-            .to_ascii_lowercase()
-            .contains("linux")
-        {
-            b'l'
-        } else {
-            0
-        },
+        environment: environment_from(&get("server_platform")),
         server_type: b'd',
         ..Default::default()
     };
@@ -314,7 +305,7 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
         })
         .collect();
     let num = |k: &str| get(k).parse::<u32>().unwrap_or(0);
-    let platform = get("virtualserver_platform").to_ascii_lowercase();
+    let platform = get("virtualserver_platform");
     let info = ServerInfo {
         name: get("virtualserver_name"),
         game: "TeamSpeak 3".into(),
@@ -325,15 +316,7 @@ pub fn parse_ts3(serverinfo: &str, clientlist: &str, channellist: &str) -> Statu
         max_players: count(num("virtualserver_maxclients")),
         passworded: get("virtualserver_flag_password") == "1",
         version: get("virtualserver_version"),
-        environment: if platform.contains("win") {
-            b'w'
-        } else if platform.contains("linux") {
-            b'l'
-        } else if platform.contains("os x") || platform.contains("mac") {
-            b'm'
-        } else {
-            0
-        },
+        environment: environment_from(&platform),
         server_type: b'd',
         ..Default::default()
     };

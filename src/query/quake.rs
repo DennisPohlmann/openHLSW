@@ -9,7 +9,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use super::{Packet, Status, count, latin1, meta, rule, rules_from, strip_q3_colors, truthy};
-use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo};
+use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo, environment_from};
 
 /// Quake 3 `getstatus`; `mohaa` sends Medal of Honor's variant.
 pub fn query_quake3(
@@ -114,16 +114,7 @@ pub fn parse(packet: &[u8], headers: &[&str]) -> Option<Status> {
             || truthy(rule(&rules, "needpass")),
         version: first(&["shortversion", "version", "*version", "iv"]),
         server_type: if get("dedicated") == "0" { b'l' } else { b'd' },
-        environment: {
-            let v = first(&["version", "*version"]).to_ascii_lowercase();
-            if v.contains("win") {
-                b'w'
-            } else if v.contains("linux") {
-                b'l'
-            } else {
-                0
-            }
-        },
+        environment: environment_from(&first(&["version", "*version"])),
         ..Default::default()
     };
     Some(Status {

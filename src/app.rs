@@ -1233,8 +1233,8 @@ const GAME_ICONS_NOTICE: &str = include_str!("../assets/games/NOTICE.txt");
 const FLAGS_NOTICE: &str = include_str!("../assets/FLAGS-LICENSE.txt");
 /// Source and license of every game icon (one row per file in assets/games).
 const GAME_ICONS_TABLE: &str = include_str!("../assets/games/ICONS.tsv");
-/// License texts of the icons taken from open-source games.
-const GAME_ICON_LICENSES: [(&str, &str); 3] = [
+/// License texts of the icons taken from open-source games, and the Tux notice.
+const GAME_ICON_LICENSES: [(&str, &str); 4] = [
     (
         "Teeworlds (zlib)",
         include_str!("../assets/games/licenses/Teeworlds-zlib.txt"),
@@ -1246,6 +1246,10 @@ const GAME_ICON_LICENSES: [(&str, &str); 3] = [
     (
         "Mumble (BSD-3-Clause)",
         include_str!("../assets/games/licenses/Mumble-BSD-3-Clause.txt"),
+    ),
+    (
+        "Tux (README by Simon Budig)",
+        include_str!("../assets/games/licenses/Tux-README.txt"),
     ),
 ];
 /// Every crate openHLSW is built from (tools/gen-dependency-licenses.py).
@@ -10050,11 +10054,22 @@ fn info_panel(
                                     None => "",
                                 };
                                 row(ui, &mut copy, tr!("Friendly Fire"), text(ff.into()));
-                                row(
-                                    ui, &mut copy,
-                                    tr!("Server Type"),
-                                    text(format!("{}, {}", i.server_type_name(), i.os_name())),
-                                );
+                                // The system's icon after its name, when it is known.
+                                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                                    ui.label(RichText::new(tr!("Server Type")).color(p.text));
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    let kind = format!("{}, {}", i.server_type_name(), i.os_name());
+                                    let r = ui.add(Label::new(text(kind.clone())).wrap().sense(Sense::click()));
+                                    copy.menu(&r, tr!("Server Type"), &kind);
+                                    if let (Some(icons), Some(icon)) =
+                                        (game_icons, game_icons::icon_for_os(i.environment, ui.visuals().dark_mode))
+                                    {
+                                        icons.show(ui, icon, 16.0);
+                                    }
+                                });
+                                ui.end_row();
                                 row(ui, &mut copy, tr!("Version"), text(i.version.clone()));
                                 row(ui, &mut copy, tr!("AddOns"), text(s.addons_compact()));
                                 row(

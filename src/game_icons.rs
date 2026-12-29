@@ -94,6 +94,23 @@ impl GameIcons {
     }
 }
 
+/// Icon of the server's operating system ([`openhlsw::a2s::ServerInfo::environment`]),
+/// none when it is unknown or has no icon (OpenBSD, NetBSD: unreadable at 16 px).
+/// The black Apple and iOS logos have white variants for the dark theme.
+pub fn icon_for_os(environment: u8, dark: bool) -> Option<&'static str> {
+    match environment {
+        b'l' => Some("OS_Linux"),
+        b'w' => Some("OS_Windows"),
+        b'm' | b'o' if dark => Some("OS_macOS_dark"),
+        b'm' | b'o' => Some("OS_macOS_light"),
+        b'f' => Some("OS_FreeBSD"),
+        b'a' => Some("OS_Android"),
+        b'i' if dark => Some("OS_iOS_dark"),
+        b'i' => Some("OS_iOS_light"),
+        _ => None,
+    }
+}
+
 /// Icon of a Source server, from its Steam AppID or game folder.
 pub fn icon_for_server(app_id: u32, folder: &str) -> &'static str {
     if openhlsw::a2s::is_goldsrc_app(app_id) {
@@ -248,5 +265,22 @@ pub fn icon_for_game(name: &str) -> &'static str {
         "Team Fortress 2" => "HL2_TF2",
         "Zombie Panic! Source" => "HL2_ZPS",
         _ => "HL2",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every operating system icon has its file (and so its row in ICONS.tsv).
+    #[test]
+    fn os_icons_exist() {
+        for env in *b"lwmofai" {
+            for dark in [false, true] {
+                let key = super::icon_for_os(env, dark).unwrap();
+                let file = format!("{}/assets/games/{key}.ico", env!("CARGO_MANIFEST_DIR"));
+                assert!(std::path::Path::new(&file).exists(), "no {file}");
+            }
+        }
+        assert_eq!(super::icon_for_os(b'b', false), None);
+        assert_eq!(super::icon_for_os(0, true), None);
     }
 }

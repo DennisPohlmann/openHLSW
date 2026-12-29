@@ -29,7 +29,8 @@ pub struct ServerInfo {
     pub bots: u32,
     /// 'd' dedicated, 'l' listen, 'p' SourceTV relay
     pub server_type: u8,
-    /// 'l' Linux, 'w' Windows, 'm'/'o' macOS
+    /// 'l' Linux, 'w' Windows, 'm'/'o' macOS; from platform texts also 'f' FreeBSD,
+    /// 'b' OpenBSD, 'n' NetBSD, 'a' Android, 'i' iOS (see [`environment_from`]); 0 unknown
     pub environment: u8,
     pub passworded: bool,
     pub vac: bool,
@@ -53,6 +54,11 @@ impl ServerInfo {
             b'l' => "Linux",
             b'w' => "Windows",
             b'm' | b'o' => "macOS",
+            b'f' => "FreeBSD",
+            b'b' => "OpenBSD",
+            b'n' => "NetBSD",
+            b'a' => "Android",
+            b'i' => "iOS",
             _ => "?",
         }
     }
@@ -98,6 +104,33 @@ impl ServerInfo {
             value,
         })
         .collect()
+    }
+}
+
+/// [`ServerInfo::environment`] from a platform text ("Linux", "Win32", "Mac OS X",
+/// "FreeBSD", "linux-64", "ioq3 1.36 macosx-ppc", ...); 0 when it names no known system.
+pub fn environment_from(platform: &str) -> u8 {
+    let p = platform.to_ascii_lowercase();
+    // macOS first: "darwin" contains "win".
+    if p.contains("mac") || p.contains("os x") || p.contains("darwin") {
+        b'm'
+    } else if p.contains("freebsd") {
+        b'f'
+    } else if p.contains("openbsd") {
+        b'b'
+    } else if p.contains("netbsd") {
+        b'n'
+    } else if p.contains("android") {
+        b'a'
+    } else if p.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == "ios") {
+        // a whole word only: "ios" is part of other words
+        b'i'
+    } else if p.contains("win") {
+        b'w'
+    } else if p.contains("linux") {
+        b'l'
+    } else {
+        0
     }
 }
 
@@ -708,6 +741,26 @@ mod tests {
         assert_eq!((info.players, info.max_players, info.bots), (12, 32, 2));
         assert!(info.vac && !info.passworded);
         assert_eq!(info.os_name(), "Linux");
+        for (text, os) in [
+            ("Linux", b'l'),
+            ("linux-64", b'l'),
+            ("Win32", b'w'),
+            ("Windows", b'w'),
+            ("Mac OS X", b'm'),
+            ("macOS", b'm'),
+            ("Darwin", b'm'),
+            ("FreeBSD", b'f'),
+            ("OpenBSD", b'b'),
+            ("NetBSD", b'n'),
+            ("Android", b'a'),
+            ("iOS", b'i'),
+            ("iOS 17.2", b'i'),
+            ("Kiosk", 0),
+            ("Solaris", 0),
+            ("", 0),
+        ] {
+            assert_eq!(environment_from(text), os, "{text}");
+        }
         assert_eq!(info.game_port, Some(27015));
         assert_eq!(
             info.keywords.as_deref(),

@@ -59,13 +59,13 @@ class Server:
         if a.goldsrc:
             # obsolete GoldSrc 'm' answer (Condition Zero)
             p = b"m" + cstr(f"{a.host}:{a.port}") + cstr(a.name) + cstr(self.map) + cstr("czero")
-            p += cstr("Condition Zero") + bytes([len(self.players), 32, 48, ord("D"), ord("L"),
+            p += cstr("Condition Zero") + bytes([len(self.players), 32, 48, ord("D"), ord(a.os.upper()),
                                                 1 if a.sv_password else 0, 0, 1, 0])
             return p
         folder, game, app = ("csgo", "Counter-Strike 2", 730) if a.cs2 else ("cstrike", "Counter-Strike: Source", 240)
         p = b"I" + bytes([17]) + cstr(a.name) + cstr(self.map) + cstr(folder)
         p += cstr(game) + struct.pack("<H", app)
-        p += bytes([len(self.players), 32, 0, ord("d"), ord("l"), 1 if a.sv_password else 0, 1])
+        p += bytes([len(self.players), 32, 0, ord("d"), ord(a.os), 1 if a.sv_password else 0, 1])
         p += cstr("6630498")
         p += bytes([0x80 | 0x10 | 0x20 | 0x01])
         p += struct.pack("<H", a.port) + struct.pack("<Q", 90000000000000001)
@@ -384,6 +384,7 @@ if __name__ == "__main__":
     ap.add_argument("--password", default="secret")
     ap.add_argument("--players", type=int, default=7)
     ap.add_argument("--sv-password", action="store_true")
+    ap.add_argument("--os", default="l", choices="lwmo", help="environment: l Linux, w Windows, m/o macOS")
     ap.add_argument("--latency", type=float, default=0, help="simulated ping in ms (randomised 30-100 %%)")
     ap.add_argument("--gamespy2", type=int, default=0, metavar="QUERYPORT", help="also answer GameSpy 2 queries on this UDP port")
     ap.add_argument("--goldsrc", action="store_true", help="behave like HLDS (Condition Zero): 'm' info, UDP rcon")

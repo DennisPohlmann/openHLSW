@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::ventrilo_tables::{BODY, CRC, HEAD};
 use super::{Channel, Packet, Status, count, meta, rules_from};
-use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo};
+use crate::a2s::{Player, QueryError, QueryMeta, ServerInfo, environment_from};
 
 /// Command 2 = general status with the client list.
 const STATUS: u16 = 2;
@@ -172,7 +172,7 @@ pub fn parse(text: &str) -> Status {
             .map(|(_, v)| v.clone())
             .unwrap_or_default()
     };
-    let platform = get("PLATFORM").to_ascii_lowercase();
+    let platform = get("PLATFORM");
     let info = ServerInfo {
         name: get("NAME"),
         game: "Ventrilo".into(),
@@ -184,13 +184,7 @@ pub fn parse(text: &str) -> Status {
         max_players: count(get("MAXCLIENTS").parse::<u32>().unwrap_or(0)),
         passworded: get("AUTH") == "1",
         version: get("VERSION"),
-        environment: if platform.contains("win") {
-            b'w'
-        } else if platform.contains("linux") {
-            b'l'
-        } else {
-            0
-        },
+        environment: environment_from(&platform),
         server_type: b'd',
         ..Default::default()
     };

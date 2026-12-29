@@ -13,7 +13,7 @@ use std::net::{SocketAddr, UdpSocket};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::a2s::{Player, QueryError, QueryMeta, Rule, ServerInfo, decode_text};
+use crate::a2s::{Player, QueryError, QueryMeta, Rule, ServerInfo, decode_text, environment_from};
 
 const REQUEST_ID: [u8; 4] = *b"oHLS";
 /// Marks a GameSpy 3 answer split over several packets (Battlefield 2, 2142, Crysis, …).
@@ -426,14 +426,7 @@ pub fn info_from_rules(rules: &[Rule]) -> ServerInfo {
             b'd'
         },
         // Battlefield 2 reports the system as bf2_os ("linux-64", "win32").
-        environment: match format!("{}{}", get("os"), get("bf2_os"))
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            o if o.contains("win") => b'w',
-            o if o.contains("linux") => b'l',
-            _ => 0,
-        },
+        environment: environment_from(&format!("{}{}", get("os"), get("bf2_os"))),
         passworded: matches!(get("password").as_str(), "1" | "true" | "True"),
         version: get("gamever"),
         game_port: get("hostport").parse().ok(),
