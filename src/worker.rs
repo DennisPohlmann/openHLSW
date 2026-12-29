@@ -139,6 +139,7 @@ pub enum RconStatus {
     Unknown,
     Connecting,
     Ok,
+    NoPassword,
     BadPassword,
     Error(String),
 }
@@ -625,9 +626,7 @@ impl RconWorker {
             return false;
         }
         if password.is_empty() {
-            self.emit(RconEvent::Status(RconStatus::Error(
-                tr!("No password").into(),
-            )));
+            self.emit(RconEvent::Status(RconStatus::NoPassword));
             self.emit(RconEvent::Error(
                 tr!("No RCON password set (see the Rcon Config tab)").into(),
             ));

@@ -11978,13 +11978,13 @@ fn rcon_password_grid(ui: &mut Ui, p: &Palette, s: &mut Server, actions: &mut Ve
         });
 }
 
+/// Only the password verdict; connection errors stay out of the status (the console shows them).
 fn rcon_status_text(status: &RconStatus, p: &Palette) -> RichText {
     match status {
-        RconStatus::Unknown => RichText::new(tr!("Unknown")),
-        RconStatus::Connecting => RichText::new(tr!("Connecting…")),
         RconStatus::Ok => RichText::new(tr!("OK")).color(p.green),
+        RconStatus::NoPassword => RichText::new(tr!("No password")).color(p.red),
         RconStatus::BadPassword => RichText::new(tr!("Bad password")).color(p.red),
-        RconStatus::Error(e) => RichText::new(e).color(p.red),
+        RconStatus::Unknown | RconStatus::Connecting | RconStatus::Error(_) => RichText::new(""),
     }
 }
 
@@ -13645,6 +13645,22 @@ fn status_line(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rcon_status_shows_only_password_verdicts() {
+        let p = Theme::default().palette();
+        let text = |st: RconStatus| rcon_status_text(&st, &p).text().to_string();
+        assert_eq!(text(RconStatus::Ok), "OK");
+        assert_eq!(text(RconStatus::NoPassword), "No password");
+        assert_eq!(text(RconStatus::BadPassword), "Bad password");
+        for st in [
+            RconStatus::Unknown,
+            RconStatus::Connecting,
+            RconStatus::Error("os error 10061".into()),
+        ] {
+            assert_eq!(text(st), "");
+        }
+    }
 
     #[test]
     fn sort_columns_round_trip_through_the_config() {
