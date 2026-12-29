@@ -153,7 +153,12 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   value, so nothing is cut off with "…", or to give them their initial width again
   (**Reset column width**, **Reset all column widths**).
 - Refresh every second by default; offline servers turn red, keep their last infos and move
-  to the end of the list.
+  to the end of the list. The Ping column shows how long ago such a server last answered,
+  counting up like HLSW: `Timeout (42s)`, `Timeout (5m 03s)`, `Port unreachable (3h 07m)`,
+  `Timeout (4d 08h), Ø23.9`.
+- The last known infos of every server (name, map, players, ping, version, add-ons, limits,
+  offline state, last seen time) are kept in the config, so after a restart the list shows them
+  at once and updates them as the answers come in.
 
 **Server, players and rules**
 - Server info with game icon, an icon of the server's operating system (Linux, Windows,

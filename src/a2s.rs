@@ -154,7 +154,7 @@ pub struct Player {
     pub country: String,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Rule {
     pub key: String,
     pub value: String,

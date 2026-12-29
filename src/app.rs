@@ -108,6 +108,52 @@ impl HostBudget {
     }
 }
 
+/// Rules saved with a server for the server list columns (see `addon_list`, `addons_short`,
+/// `addons_compact`, `ranking`, `anticheat`, `limits`, `game_short`) and the query limit.
+const LIST_RULES: [&str; 31] = [
+    "metamod_version",
+    "sourcemod_version",
+    "stripper_version",
+    "mani_admin_plugin_version",
+    "eventscripts_ver",
+    "amxmodx_version",
+    "amx_version",
+    "atac_version",
+    "amx_ptb_version",
+    "adminmod_version",
+    "dproto_version",
+    "hlxce_version",
+    "bf2_voip",
+    "bf2142_voip",
+    "bf2_anticheat",
+    "bf2142_anticheat",
+    "hlg_version",
+    "__sxei",
+    "sxei_version",
+    "smac_version",
+    "mp_timelimit",
+    "mp_maxrounds",
+    "mp_winlimit",
+    "mp_fraglimit",
+    "timelimit",
+    "fraglimit",
+    "gametype",
+    "sv_max_queries_sec",
+    "max_queries_sec",
+    "sv_max_queries_window",
+    "max_queries_window",
+];
+
+/// How long ago, counting up like HLSW: "42s", "5m 03s", "3h 07m", "4d 08h".
+fn elapsed_short(secs: u64) -> String {
+    match secs {
+        0..60 => format!("{secs}s"),
+        60..3600 => format!("{}m {:02}s", secs / 60, secs % 60),
+        3600..86400 => format!("{}h {:02}m", secs / 3600, secs % 3600 / 60),
+        _ => format!("{}d {:02}h", secs / 86400, secs % 86400 / 3600),
+    }
+}
+
 /// A server that has not answered for this long is shown as offline (red line).
 const OFFLINE_AFTER: Duration = Duration::from_secs(10);
 const CHAT_MAX_LINES: usize = 1000;
@@ -149,6 +195,9 @@ struct Server {
     /// Voice servers: channels for the tree in place of the player list.
     channels: Vec<openhlsw::query::Channel>,
     rules: Vec<Rule>,
+    /// `rules` came from the config ([`LIST_RULES`] only): the server had sent rules, even
+    /// when none of those is among them (the columns then show "None").
+    rules_saved: bool,
     /// In-flight queries: info, players, rules.
     busy: [bool; 3],
     /// When info, players and rules were last asked for (to take turns when the server only
@@ -263,6 +312,7 @@ impl Server {
             players: Vec::new(),
             channels: Vec::new(),
             rules: Vec::new(),
+            rules_saved: false,
             busy: [false; 3],
             sent: [None; 3],
             rcon_password: String::new(),
@@ -389,6 +439,30 @@ impl Server {
         matches!(self.state, QueryState::Offline(_))
     }
 
+    /// What the config knows from the last run (info, ping, offline, rules, last seen), shown
+    /// until the server answers.
+    fn restore_last_known(&mut self, saved: &SavedServer) {
+        self.info = saved.info.clone();
+        self.ping = saved.ping;
+        if let Some(reason) = &saved.offline {
+            self.state = QueryState::Offline(reason.clone());
+        }
+        if let Some(rules) = &saved.rules {
+            self.rules = rules.clone();
+            self.rules_saved = true;
+        }
+        self.last_seen = saved
+            .last_seen
+            .as_deref()
+            .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+            .map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()));
+    }
+
+    /// The server sent its rules (now or, from the config, in an earlier run).
+    fn has_rules(&self) -> bool {
+        !self.rules.is_empty() || self.rules_saved
+    }
+
     fn rule(&self, key: &str) -> Option<&str> {
         self.rules
             .iter()
@@ -412,18 +486,31 @@ impl Server {
         (n > 0).then_some(sum as f32 / n as f32)
     }
 
-    /// "34, Ø42.2" / "Timeout, Ø61.5" like HLSW.
+    /// "34, Ø42.2" / "Timeout (4d 08h), Ø61.5" like HLSW: the time in brackets is how long
+    /// ago the server last answered.
     fn ping_text(&self) -> String {
         let avg = self
             .avg_ping()
             .map(|a| format!(", Ø{a:.1}"))
             .unwrap_or_default();
+        let since = self
+            .last_seen
+            .as_ref()
+            .map(|t| {
+                let secs = t
+                    .timestamp()
+                    .duration_until(jiff::Timestamp::now())
+                    .as_secs();
+                format!(" ({})", elapsed_short(secs.max(0) as u64))
+            })
+            .unwrap_or_default();
         match (&self.state, self.ping) {
-            (QueryState::Online, Some(p)) => format!("{p}{avg}"),
+            // Unknown: the last known ping from the config until the server answers.
+            (QueryState::Online | QueryState::Unknown, Some(p)) => format!("{p}{avg}"),
             (QueryState::Offline(reason), _) if reason == "Timeout" => {
-                format!("{}{avg}", tr!("Timeout"))
+                format!("{}{since}{avg}", tr!("Timeout"))
             }
-            (QueryState::Offline(reason), _) => reason.clone(),
+            (QueryState::Offline(reason), _) => format!("{reason}{since}"),
             _ => String::new(),
         }
     }
@@ -551,7 +638,7 @@ impl Server {
                 None => String::new(),
             };
         }
-        if self.rules.is_empty() {
+        if !self.has_rules() {
             return String::new();
         }
         let list = self.addon_list();
@@ -596,7 +683,7 @@ impl Server {
         if let Some(v) = self.rule("hlxce_version") {
             return (format!("HLX:CE v{v}"), format!("HLstatsX:CE v{v}"));
         }
-        if self.rules.is_empty() || self.is_gamespy() {
+        if !self.has_rules() || self.is_gamespy() {
             (String::new(), String::new())
         } else {
             (tr!("None").into(), tr!("None").into())
@@ -667,7 +754,7 @@ impl Server {
             add("timelimit", tr!("min"));
             add("fraglimit", tr!("frags"));
         }
-        if parts.is_empty() && !self.rules.is_empty() && !self.is_gamespy() {
+        if parts.is_empty() && self.has_rules() && !self.is_gamespy() {
             return tr!("None").into();
         }
         parts.join(", ")
@@ -868,7 +955,7 @@ const SERVER_COLUMNS: [(Col, &str, f32); 14] = [
     (Col::Game, "Game", 130.0),
     (Col::Map, "Map", 145.0),
     (Col::Players, "Players", 62.0),
-    (Col::Ping, "Ping", 100.0),
+    (Col::Ping, "Ping", 150.0),
     (Col::Version, "Version", 78.0),
     (Col::Location, "Location", 128.0),
     (Col::AddOn, "AddOn", 320.0),
@@ -2312,12 +2399,7 @@ impl OpenHlswApp {
             server.comment = saved.comment.clone();
             server.params = saved.params.clone();
             server.last_connected = saved.last_connected.clone();
-            server.info = saved.info.clone();
-            server.last_seen = saved
-                .last_seen
-                .as_deref()
-                .and_then(|t| t.parse::<jiff::Timestamp>().ok())
-                .map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()));
+            server.restore_last_known(saved);
             server.console_cache = self.settings.console_cache.max(1);
             (
                 server.hide_password,
@@ -2386,6 +2468,18 @@ impl OpenHlswApp {
                 .last_seen
                 .as_ref()
                 .map(|t| t.timestamp().display_with_offset(t.offset()).to_string()),
+            ping: s.ping,
+            offline: match &s.state {
+                QueryState::Offline(reason) => Some(reason.clone()),
+                _ => None,
+            },
+            rules: s.has_rules().then(|| {
+                s.rules
+                    .iter()
+                    .filter(|r| LIST_RULES.iter().any(|k| r.key.eq_ignore_ascii_case(k)))
+                    .cloned()
+                    .collect()
+            }),
             hide_rcon_password: Some(s.hide_password),
             auto_update_status: Some(s.auto_update_status),
             status_interval: Some(s.status_interval),
@@ -3352,6 +3446,7 @@ impl OpenHlswApp {
                             s.charge(&meta);
                             host.answered(meta.packets);
                             s.rules = rules;
+                            s.rules_saved = false;
                         }
                         Err(e) => {
                             s.query_failed(e.unreachable);
@@ -4919,9 +5014,10 @@ impl eframe::App for OpenHlswApp {
         if self.iddb_dirty {
             self.save_iddb();
         }
-        if self.window_changed_at.take().is_some() || self.list_state() != self.saved_list_state {
-            self.save_config();
-        }
+        // Always: the last known info, ping and last seen time of every server are shown at
+        // the next start.
+        self.window_changed_at = None;
+        self.save_config();
         // Remove the forwarding in the router again.
         self.port_mapper.shutdown(Duration::from_secs(3));
     }
@@ -10110,7 +10206,8 @@ fn info_panel(
                             }
                             if let Some(t) = &s.last_seen {
                                 let ago = t.timestamp().duration_until(jiff::Timestamp::now()).as_secs().max(0);
-                                row(ui, &mut copy, tr!("Last Seen"), text(tr!("{ago} s ago", ago = ago)));
+                                let when = t.strftime("%Y-%m-%d %H:%M:%S");
+                                row(ui, &mut copy, tr!("Last Seen"), text(format!("{when} ({})", elapsed_short(ago as u64))));
                             }
                             if let Some(c) = &s.last_connected {
                                 row(ui, &mut copy, tr!("Last Connected"), text(c.clone()));
@@ -14305,6 +14402,100 @@ mod tests {
         assert_ne!(right_click(false), Some(hello));
         // ... the edit menu keeps it, so Copy copies the marked text.
         assert_eq!(right_click(true), Some(hello));
+    }
+
+    #[test]
+    fn elapsed_counts_up() {
+        let cases = [
+            (0, "0s"),
+            (42, "42s"),
+            (60, "1m 00s"),
+            (303, "5m 03s"),
+            (3599, "59m 59s"),
+            (3600, "1h 00m"),
+            (11_220, "3h 07m"),
+            (86_400, "1d 00h"),
+            (374_400, "4d 08h"),
+            (677 * 86_400 + 2 * 3600 + 59, "677d 02h"),
+        ];
+        for (secs, text) in cases {
+            assert_eq!(elapsed_short(secs), text);
+        }
+    }
+
+    #[test]
+    fn last_known_info_survives_a_restart() {
+        let (notifier, _events) = Notifier::new(egui::Context::default());
+        let address = ServerAddress::parse("203.0.113.10:27015").unwrap();
+        let mut s = Server::new(1, address.clone(), &notifier);
+        s.info = Some(ServerInfo {
+            name: "Test server".into(),
+            map: "de_dust2".into(),
+            players: 3,
+            max_players: 16,
+            ..Default::default()
+        });
+        s.state = QueryState::Offline("Timeout".into());
+        s.push_ping(Some(20));
+        let seen =
+            jiff::Timestamp::now() - jiff::SignedDuration::from_secs(4 * 86_400 + 8 * 3600 + 5);
+        s.last_seen = Some(seen.to_zoned_datetime(jiff::tz::TimeZone::system()));
+        s.rules = vec![
+            Rule {
+                key: "sourcemod_version".into(),
+                value: "1.12".into(),
+            },
+            Rule {
+                key: "sv_cheats".into(),
+                value: "0".into(),
+            },
+        ];
+        let json = serde_json::to_string(&OpenHlswApp::saved_server(&s)).unwrap();
+        let saved: SavedServer = serde_json::from_str(&json).unwrap();
+        // Only the rules the columns need are kept.
+        assert_eq!(saved.rules.as_ref().map(Vec::len), Some(1));
+
+        let mut r = Server::new(2, address.clone(), &notifier);
+        r.restore_last_known(&saved);
+        assert_eq!(
+            r.info.as_ref().map(|i| i.name.as_str()),
+            Some("Test server")
+        );
+        assert_eq!(r.players_text(), "3 / 16");
+        assert_eq!(r.addons_short(), "SMod v1.12");
+        assert_eq!(r.limits(), "None");
+        assert_eq!(r.ping_text(), "Timeout (4d 08h)");
+        assert_eq!(
+            r.last_seen.as_ref().map(|t| t.timestamp().as_second()),
+            Some(seen.as_second())
+        );
+
+        // Rules without any column rule still show "None" after the restart.
+        s.rules = vec![Rule {
+            key: "sv_cheats".into(),
+            value: "0".into(),
+        }];
+        s.state = QueryState::Online;
+        s.ping = Some(25);
+        let saved = OpenHlswApp::saved_server(&s);
+        let mut r = Server::new(3, address.clone(), &notifier);
+        r.restore_last_known(&saved);
+        assert_eq!(
+            (r.addons_short(), r.state.clone(), r.ping),
+            ("None".into(), QueryState::Unknown, Some(25))
+        );
+
+        // A config of an older version (no ping, offline, rules) still loads.
+        let old: SavedServer = serde_json::from_str(
+            r#"{"address": "203.0.113.10:27015", "last_seen": "2026-11-27T11:56:21+01:00"}"#,
+        )
+        .unwrap();
+        let mut r = Server::new(4, address, &notifier);
+        r.restore_last_known(&old);
+        assert_eq!(
+            (r.state.clone(), r.ping_text(), r.addons_short()),
+            (QueryState::Unknown, String::new(), String::new())
+        );
     }
 
     #[test]

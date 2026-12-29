@@ -103,6 +103,17 @@ pub struct SavedServer {
     /// Last successful query (RFC 3339).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_seen: Option<String>,
+    /// Last known ping in ms (shown until the server answers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ping: Option<u32>,
+    /// Why the server was offline when the list was saved ("Timeout", "Port unreachable"),
+    /// so it starts red with its last seen time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offline: Option<String>,
+    /// The rules the server list columns need (AddOn, Anti Cheat, Ranking, Limits ...);
+    /// present once the server sent its rules, even when none of them is among those.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<Vec<openhlsw::a2s::Rule>>,
     /// Rcon Config → Hide; missing = [`Config::hide_rcon_password`] for entries of this
     /// config, on for imported servers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
