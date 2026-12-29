@@ -11134,6 +11134,13 @@ fn players_table(
         })
         .collect();
     list.sort_by(|a, b| player_order(a, b, *sort));
+    // "#" belongs to the player: its place in the "#" order of all players, so it
+    // stays with the player when the list is sorted by another column or filtered.
+    let mut by_number: Vec<&PlayerRow> = data.rows.iter().collect();
+    by_number.sort_by(|a, b| player_order(a, b, ("#", true)));
+    let number = |r: &PlayerRow| {
+        by_number.iter().position(|x| std::ptr::eq(*x, r)).map_or(0, |i| i + 1)
+    };
     let order: Vec<&str> = list.iter().map(|r| r.player.name.as_str()).collect();
     sel.retain(&order);
     let marked: Vec<&PlayerRow> = list
@@ -11150,7 +11157,7 @@ fn players_table(
             )
         });
         if copy && !marked.is_empty() {
-            actions.push(Action::CopyText(players_as_text(&marked)));
+            actions.push(Action::CopyText(players_as_text(&marked, &number)));
         }
         if all {
             sel.keys = order.iter().map(|k| k.to_string()).collect();
@@ -11183,8 +11190,8 @@ fn players_table(
                 fit_column(
                     ui,
                     title,
-                    list.iter().enumerate().map(|(n, r)| match title {
-                        "#" => (format!("{:02}", n + 1), 0.0),
+                    list.iter().map(|r| match title {
+                        "#" => (format!("{:02}", number(r)), 0.0),
                         _ => (player_cell(r, title).0, 0.0),
                     }),
                 )
@@ -11242,7 +11249,7 @@ fn players_table(
         .body(|body| {
             body.rows(ROW_HEIGHT, list.len(), |mut row| {
                 let r = list[row.index()];
-                let n = row.index() + 1;
+                let n = number(r);
                 row.set_selected(sel.contains(&r.player.name));
                 for &&(title, ..) in &columns {
                     row.col(|ui| match title {
@@ -11298,7 +11305,7 @@ fn players_table(
                     vec![r]
                 };
                 resp.rows_context_menu(|ui| {
-                    player_context_menu(ui, data, server, &targets, &list, actions)
+                    player_context_menu(ui, data, server, &targets, &list, &number, actions)
                 });
             });
         });
@@ -11401,14 +11408,14 @@ fn band_rows(y0: f32, y1: f32, stride: f32, len: usize) -> Option<(usize, usize)
 }
 
 /// Tab separated copy of the visible player table (HLSW "Copy → Whole Table").
-fn players_as_text(list: &[&PlayerRow]) -> String {
+fn players_as_text(list: &[&PlayerRow], number: &dyn Fn(&PlayerRow) -> usize) -> String {
     let mut out = String::from("#\tName\tFrags\tTime\tPing\tLoss\tSteam ID\tIP\n");
-    for (i, r) in list.iter().enumerate() {
+    for r in list {
         let st = r.status.as_ref();
         let f = |g: fn(&StatusPlayer) -> String| st.map(g).unwrap_or_default();
         out.push_str(&format!(
             "{:02}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
-            i + 1,
+            number(r),
             r.player.name,
             r.player.score,
             format_duration(r.player.duration),
@@ -11438,6 +11445,7 @@ fn player_context_menu(
     server: ServerId,
     targets: &[&PlayerRow],
     list: &[&PlayerRow],
+    number: &dyn Fn(&PlayerRow) -> usize,
     actions: &mut Vec<Action>,
 ) {
     let Some(&r) = targets.first() else { return };
@@ -11504,9 +11512,9 @@ fn player_context_menu(
         copy(ui, tr!("Addr"), lines(&addr_of));
         ui.separator();
         if !single {
-            copy(ui, tr!("Marked Rows"), Some(players_as_text(targets)));
+            copy(ui, tr!("Marked Rows"), Some(players_as_text(targets, number)));
         }
-        copy(ui, tr!("Whole Table"), Some(players_as_text(list)));
+        copy(ui, tr!("Whole Table"), Some(players_as_text(list, number)));
     });
     let profiles: Vec<String> = targets
         .iter()
@@ -11681,12 +11689,15 @@ fn rules_table(
     actions: &mut Vec<Action>,
 ) {
     let all: Vec<&Rule> = rules.iter().chain(info_rules).collect();
-    // (rule, selection key, server info row)
-    let rows: Vec<(&Rule, String, bool)> = rules
+    // (rule, selection key, server info row, number); the number stays with its
+    // rule when the list is sorted or filtered.
+    let rows: Vec<(&Rule, String, bool, usize)> = rules
         .iter()
         .map(|r| (r, r.key.clone(), false))
         .chain(info_rules.iter().map(|r| (r, info_rule_id(&r.key), true)))
-        .filter(|(r, _, _)| {
+        .enumerate()
+        .map(|(n, (r, id, info))| (r, id, info, n + 1))
+        .filter(|(r, ..)| {
             needle.is_empty()
                 || r.key.to_lowercase().contains(needle)
                 || r.value.to_lowercase().contains(needle)
@@ -11698,7 +11709,6 @@ fn rules_table(
         (0, false) => rows.reverse(),
         _ => rows.sort_by(|(a, ..), (b, ..)| rule_cmp(a, b, *sort)),
     }
-    let rules: Vec<&Rule> = rows.iter().map(|(r, _, _)| *r).collect();
     let autosize = take_autosize(ui, "rules");
     let mut autosize_request = None;
     let fit_all = fit_all_pending(ui, "rules");
@@ -11710,8 +11720,8 @@ fn rules_table(
             fit_column(
                 ui,
                 header,
-                rules.iter().enumerate().map(|(n, r)| match col {
-                    0 => (format!("{:02}", n + 1), 0.0),
+                rows.iter().map(|&(r, _, _, n)| match col {
+                    0 => (format!("{n:02}"), 0.0),
                     1 => (r.key.clone(), 0.0),
                     _ => (r.value.clone(), 0.0),
                 }),
@@ -11719,14 +11729,14 @@ fn rules_table(
         })
     };
     let (fit0, fit1, fit2) = (fit_width(0), fit_width(1), fit_width(2));
-    let order: Vec<&str> = rows.iter().map(|(_, id, _)| id.as_str()).collect();
+    let order: Vec<&str> = rows.iter().map(|(_, id, ..)| id.as_str()).collect();
     sel.retain(&order);
     let marked: Vec<&Rule> = rows
         .iter()
-        .filter(|(_, id, _)| sel.contains(id))
-        .map(|(r, _, _)| *r)
+        .filter(|(_, id, ..)| sel.contains(id))
+        .map(|(r, ..)| *r)
         .collect();
-    let marked_info = rows.iter().any(|(_, id, info)| *info && sel.contains(id));
+    let marked_info = rows.iter().any(|(_, id, info, _)| *info && sel.contains(id));
     // Like HLSW only one rule is marked at a time (no Ctrl / Shift / Ctrl+A).
     // Ctrl+C while the mouse is over the list copies it.
     if ui.rect_contains_pointer(ui.max_rect()) && !ui.ctx().text_edit_focused() {
@@ -11768,9 +11778,8 @@ fn rules_table(
         })
         .body(|body| {
             body.rows(ROW_HEIGHT, rows.len(), |mut row| {
-                let (r, id, info) = &rows[row.index()];
-                let (r, info) = (*r, *info);
-                let n = row.index() + 1;
+                let (r, id, info, n) = &rows[row.index()];
+                let (r, info, n) = (*r, *info, *n);
                 let selected = sel.contains(id);
                 row.set_selected(selected);
                 let bg = (info && !selected).then_some(p.info_bg);
