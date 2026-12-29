@@ -554,7 +554,7 @@ pub struct Areas {
     pub tabs: Rect,
     pub tab_labels: Vec<(Rect, Tab)>,
     pub menu_labels: Vec<Rect>,
-    pub map_columns: usize,
+    pub map_rows: usize,
     pub bans_offset: usize,
 }
 
@@ -1844,7 +1844,8 @@ impl App {
 
     fn maps_key(&mut self, key: KeyEvent) {
         let n = self.current().map_or(0, |s| self.shown_maps(s).len());
-        let cols = self.areas.map_columns.max(1);
+        // The grid runs column by column, so up/down is the next map and left/right a column.
+        let rows = self.areas.map_rows.max(1);
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         match key.code {
             KeyCode::Char('r') if ctrl => self.fetch_maps(),
@@ -1855,16 +1856,16 @@ impl App {
                     self.mode = Mode::Confirm(Confirm::ChangeLevel(s.id, map.to_string()));
                 }
             }
-            KeyCode::Left => self.map_sel = self.map_sel.saturating_sub(1),
-            KeyCode::Right => self.map_sel = (self.map_sel + 1).min(n.saturating_sub(1)),
-            KeyCode::Up => self.map_sel = self.map_sel.saturating_sub(cols),
-            KeyCode::Down => {
-                if self.map_sel + cols < n {
-                    self.map_sel += cols;
+            KeyCode::Up => self.map_sel = self.map_sel.saturating_sub(1),
+            KeyCode::Down => self.map_sel = (self.map_sel + 1).min(n.saturating_sub(1)),
+            KeyCode::Left => self.map_sel = self.map_sel.checked_sub(rows).unwrap_or(self.map_sel),
+            KeyCode::Right => {
+                if self.map_sel + rows < n {
+                    self.map_sel += rows;
                 }
             }
-            KeyCode::PageUp => self.map_sel = self.map_sel.saturating_sub(cols * 4),
-            KeyCode::PageDown => self.map_sel = (self.map_sel + cols * 4).min(n.saturating_sub(1)),
+            KeyCode::PageUp => self.map_sel = self.map_sel.saturating_sub(4),
+            KeyCode::PageDown => self.map_sel = (self.map_sel + 4).min(n.saturating_sub(1)),
             _ => {
                 // Everything else types into the search field (`*` and `?` work).
                 if self.map_search.key(key) {

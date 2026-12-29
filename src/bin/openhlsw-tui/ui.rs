@@ -1059,13 +1059,15 @@ fn draw_maps(f: &mut Frame, app: &mut App, area: Rect, focused: bool) {
         + 2;
     let cols = (usize::from(grid.width) / col_w).max(1);
     let rows_shown = usize::from(grid.height).max(1);
-    let sel_row = app.map_sel / cols;
+    // Column by column: top to bottom, then the next column to the right.
+    let rows = maps.len().div_ceil(cols).max(1);
+    let sel_row = app.map_sel % rows;
     let first_row = sel_row.saturating_sub(rows_shown - 1);
     let mut lines = Vec::new();
-    for row in first_row..first_row + rows_shown {
+    for row in first_row..(first_row + rows_shown).min(rows) {
         let mut spans = Vec::new();
         for c in 0..cols {
-            let i = row * cols + c;
+            let i = c * rows + row;
             let Some(m) = maps.get(i) else { break };
             let mut style = if **m == current {
                 Style::new().fg(Color::LightRed).bold()
@@ -1121,7 +1123,7 @@ fn draw_maps(f: &mut Frame, app: &mut App, area: Rect, focused: bool) {
         ),
         side,
     );
-    app.areas.map_columns = cols;
+    app.areas.map_rows = rows;
 }
 
 // --------------------------------------------------------------------------

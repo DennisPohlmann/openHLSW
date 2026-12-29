@@ -7809,6 +7809,8 @@ impl OpenHlswApp {
                     let cols = ((width / (widest + 16.0).max(60.0)) as usize).max(1);
                     let cell_w = width / cols as f32;
                     let rows = shown.len().div_ceil(cols);
+                    // Column by column: top to bottom, then the next column to the right.
+                    let at_cell = |r: usize, c: usize| c * rows + r;
 
                     // Arrow keys move in the grid, Home / End jump, Enter changes the level (not the
                     // Enter that just left the search field).
@@ -7836,14 +7838,14 @@ impl OpenHlswApp {
                                 .any(|&k| i.key_pressed(k))
                             {
                                 Some(0)
-                            } else if i.key_pressed(Key::ArrowRight) {
-                                Some((at + 1).min(last))
-                            } else if i.key_pressed(Key::ArrowLeft) {
-                                Some(at.saturating_sub(1))
                             } else if i.key_pressed(Key::ArrowDown) {
-                                Some(if at + cols <= last { at + cols } else { at })
+                                Some((at + 1).min(last))
                             } else if i.key_pressed(Key::ArrowUp) {
-                                Some(at.checked_sub(cols).unwrap_or(at))
+                                Some(at.saturating_sub(1))
+                            } else if i.key_pressed(Key::ArrowRight) {
+                                Some(if at + rows <= last { at + rows } else { at })
+                            } else if i.key_pressed(Key::ArrowLeft) {
+                                Some(at.checked_sub(rows).unwrap_or(at))
                             } else if i.key_pressed(Key::Home) {
                                 Some(0)
                             } else if i.key_pressed(Key::End) {
@@ -7874,7 +7876,7 @@ impl OpenHlswApp {
                             let top = ui.max_rect().top() - range.start as f32 * ROW_HEIGHT;
                             if let Some(to) = moved {
                                 let rect = egui::Rect::from_min_size(
-                                    egui::pos2(left, top + (to / cols) as f32 * ROW_HEIGHT),
+                                    egui::pos2(left, top + (to % rows) as f32 * ROW_HEIGHT),
                                     egui::vec2(cell_w, ROW_HEIGHT),
                                 );
                                 ui.scroll_to_rect(rect, None);
@@ -7884,7 +7886,9 @@ impl OpenHlswApp {
                                     egui::vec2(width, ROW_HEIGHT),
                                     Sense::hover(),
                                 );
-                                for (c, &i) in shown.iter().skip(r * cols).take(cols).enumerate() {
+                                for (c, &i) in (0..cols)
+                                    .filter_map(|c| shown.get(at_cell(r, c)).map(|i| (c, i)))
+                                {
                                     let m = &s.maps[i];
                                     let is_selected = selected.as_deref() == Some(m.as_str());
                                     let rect = egui::Rect::from_min_size(
