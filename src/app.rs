@@ -10275,7 +10275,7 @@ fn info_panel(
                                 });
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 4.0;
-                                    let kind = format!("{}, {}", i.server_type_name(), i.os_name());
+                                    let kind = i.kind_name();
                                     let r = ui.add(Label::new(text(kind.clone())).wrap().sense(Sense::click()));
                                     copy.menu(&r, tr!("Server Type"), &kind);
                                     if let (Some(icons), Some(icon)) =

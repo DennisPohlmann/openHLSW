@@ -429,7 +429,7 @@ fn draw_details(f: &mut Frame, app: &App, area: Rect) {
         }
         rows.push((
             "Server Type",
-            plain(format!("{}, {}", i.server_type_name(), i.os_name())),
+            plain(i.kind_name()),
         ));
         rows.push(("Version", plain(i.version.clone())));
         let addons = s.addons();

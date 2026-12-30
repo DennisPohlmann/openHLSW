@@ -72,6 +72,20 @@ impl ServerInfo {
         }
     }
 
+    /// "Dedicated, Linux" for the details; an unknown part is left out, and only when
+    /// both are unknown it is "?".
+    pub fn kind_name(&self) -> String {
+        let known = [self.server_type_name(), self.os_name()]
+            .into_iter()
+            .filter(|t| *t != "?")
+            .collect::<Vec<_>>();
+        if known.is_empty() {
+            "?".into()
+        } else {
+            known.join(", ")
+        }
+    }
+
     pub fn server_type_name(&self) -> &'static str {
         match self.server_type {
             b'd' => "Dedicated",
@@ -810,6 +824,22 @@ mod tests {
         assert_eq!(info.app_id, 80);
         assert_eq!((info.players, info.max_players, info.bots), (5, 20, 2));
         assert_eq!(info.server_type, b'd');
+    }
+
+    #[test]
+    fn kind_name_leaves_out_unknown_parts() {
+        let kind = |server_type, environment| {
+            ServerInfo {
+                server_type,
+                environment,
+                ..ServerInfo::default()
+            }
+            .kind_name()
+        };
+        assert_eq!(kind(b'd', b'l'), "Dedicated, Linux");
+        assert_eq!(kind(b'd', 0), "Dedicated");
+        assert_eq!(kind(0, b'w'), "Windows");
+        assert_eq!(kind(0, 0), "?");
     }
 
     #[test]
