@@ -600,6 +600,13 @@ impl Server {
             .map_or(0, |i| i.players.saturating_sub(i.bots))
     }
 
+    /// No free slot for a human player (bots do not count).
+    fn is_full(&self) -> bool {
+        self.info
+            .as_ref()
+            .is_some_and(|i| i.max_players > 0 && self.humans() >= i.max_players)
+    }
+
     /// Plugins detected from public cvars: (short, long) names like HLSW shows them.
     fn addon_list(&self) -> Vec<(String, String)> {
         const SOURCE: [(&str, &str, &str); 5] = [
@@ -3006,7 +3013,7 @@ impl OpenHlswApp {
                 self.dialog = Some(Dialog::Confirm(Confirm::ConnectNoPassword(id)));
                 return;
             }
-            if info.max_players > 0 && s.humans() >= info.max_players && !s.is_offline() {
+            if s.is_full() && !s.is_offline() {
                 self.waiting = Some((id, Instant::now()));
                 self.status_message = tr!("Waiting for free slot").into();
                 return;
@@ -9516,13 +9523,23 @@ fn cell(
     bg: Option<Color32>,
     selected: bool,
 ) -> egui::Rect {
+    colored_cell(row, text, color.filter(|_| !selected), bg)
+}
+
+/// List cell that keeps its color in a selected row too.
+fn colored_cell(
+    row: &mut TableRow<'_, '_>,
+    text: String,
+    color: Option<Color32>,
+    bg: Option<Color32>,
+) -> egui::Rect {
     row.col(|ui| {
         if let Some(bg) = bg {
             let rect = ui.max_rect().expand2(0.5 * egui::vec2(6.0, 0.0));
             ui.painter().rect_filled(rect, 0.0, bg);
         }
         let mut rt = RichText::new(text);
-        if let (Some(c), false) = (color, selected) {
+        if let Some(c) = color {
             rt = rt.color(c);
         }
         ui.add(Label::new(rt).wrap_mode(fit(ui)).selectable(false));
@@ -9709,7 +9726,7 @@ fn server_table(
                 // Offline: the whole line in red (with the last known infos).
                 let red = offline.then_some(p.red);
                 let info = s.info.as_ref();
-                let players_color = if offline {
+                let players_color = if offline || s.is_full() {
                     Some(p.red)
                 } else if s.humans() > 0 {
                     Some(p.green)
@@ -9804,7 +9821,7 @@ fn server_table(
                             cell(&mut row, map, Some(p.red), bg, sel);
                         }
                         Col::Players => {
-                            cell(&mut row, s.players_text(), players_color, bg, sel);
+                            colored_cell(&mut row, s.players_text(), players_color, bg);
                         }
                         Col::Ping => {
                             cell(&mut row, s.ping_text(), red, bg, sel);
@@ -14738,6 +14755,23 @@ mod tests {
         ];
         for (secs, text) in cases {
             assert_eq!(elapsed_short(secs), text);
+        }
+    }
+
+    #[test]
+    fn full_counts_humans_only() {
+        let (notifier, _events) = Notifier::new(egui::Context::default());
+        let address = ServerAddress::parse("203.0.113.10:27015").unwrap();
+        let mut s = Server::new(1, address, &notifier);
+        assert!(!s.is_full());
+        for (players, bots, max, full) in [(16, 0, 16, true), (16, 2, 16, false), (0, 0, 0, false)] {
+            s.info = Some(ServerInfo {
+                players,
+                bots,
+                max_players: max,
+                ..Default::default()
+            });
+            assert_eq!(s.is_full(), full, "{players} ({bots} bots) / {max}");
         }
     }
 
