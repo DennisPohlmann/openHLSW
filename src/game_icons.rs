@@ -155,9 +155,9 @@ pub fn icon_for_server(app_id: u32, folder: &str) -> &'static str {
     }
 }
 
-/// Icon for a GameSpy 2 server by its `gamename`.
+/// Icon for a GameSpy server by its `gamename`, else by its protocol `version` (1, 2, 3).
 /// `folder` is the gamename, for Battlefield 2 / 2142 mods "gamename/mod".
-pub fn icon_for_gamespy(folder: &str) -> &'static str {
+pub fn icon_for_gamespy(folder: &str, version: u8) -> &'static str {
     let folder = folder.to_ascii_lowercase();
     let (gamename, mod_dir) = folder.split_once('/').unwrap_or((folder.as_str(), ""));
     match gamename {
@@ -170,7 +170,11 @@ pub fn icon_for_gamespy(folder: &str) -> &'static str {
         "arma2" | "arma2pc" => "ARMA2",
         "crysis" => "Crysis",
         "crysiswars" => "CrysisWars",
-        _ => "GS2", // generic GameSpy 2 icon
+        _ => match version {
+            1 => "GS1",
+            3 => "GS3",
+            _ => "GS2",
+        },
     }
 }
 
@@ -206,5 +210,17 @@ mod tests {
     fn unknown_icon_exists() {
         let file = format!("{}/assets/games/GameType_{}.ico", env!("CARGO_MANIFEST_DIR"), super::UNKNOWN);
         assert!(std::path::Path::new(&file).exists(), "no {file}");
+    }
+
+    /// Known GameSpy games keep their icon; others get the icon of their protocol version.
+    #[test]
+    fn gamespy_icons() {
+        use super::icon_for_gamespy;
+        assert_eq!(icon_for_gamespy("battlefield2", 3), "BF2");
+        assert_eq!(icon_for_gamespy("stella", 3), "BF2142");
+        assert_eq!(icon_for_gamespy("ut", 1), "GS1");
+        assert_eq!(icon_for_gamespy("halor", 2), "GS2");
+        assert_eq!(icon_for_gamespy("swat4", 3), "GS3");
+        assert_eq!(icon_for_gamespy("x", 0), "GS2");
     }
 }

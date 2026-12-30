@@ -46,6 +46,8 @@ pub struct ServerInfo {
     pub goldsrc: bool,
     /// Answered via the GameSpy 2 protocol (`ip:port:queryport` servers).
     pub gamespy: bool,
+    /// GameSpy protocol version of the answer (1, 2 or 3; 0 = not GameSpy or unknown).
+    pub gamespy_version: u8,
 }
 
 impl ServerInfo {

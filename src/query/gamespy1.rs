@@ -139,6 +139,7 @@ pub fn from_fields(fields: Vec<(String, String)>) -> Status {
         version: get("gamever"),
         game_port: get("hostport").parse().ok(),
         server_type: if get("dedicated") == "0" { b'l' } else { b'd' },
+        gamespy_version: 1,
         ..Default::default()
     };
     Status {

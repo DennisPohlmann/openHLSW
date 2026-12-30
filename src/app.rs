@@ -795,7 +795,7 @@ impl Server {
             return g.icon;
         }
         match &self.info {
-            Some(i) if i.gamespy => game_icons::icon_for_gamespy(&i.folder),
+            Some(i) if i.gamespy => game_icons::icon_for_gamespy(&i.folder, i.gamespy_version),
             Some(i) => game_icons::icon_for_server(i.real_app_id(), &i.folder),
             None => game_icons::UNKNOWN,
         }

@@ -116,6 +116,8 @@ fn exchange(
 struct Reply {
     rules: Vec<Rule>,
     players: Vec<Player>,
+    /// Came in the GameSpy 3 form.
+    gs3: bool,
 }
 
 /// GameSpy 3 sections: 00 = server keys, 01 = player fields, 02 = team fields.
@@ -193,7 +195,11 @@ fn parse_gs3(payloads: &[Vec<u8>]) -> Reply {
         .map(|(_, v)| v.clone())
         .unwrap_or_default();
     let players = players_from_columns(&fields, &team_names);
-    Reply { rules, players }
+    Reply {
+        rules,
+        players,
+        gs3: true,
+    }
 }
 
 /// Players from GameSpy field columns (`player_`, `score_`, `deaths_`, `ping_`, `team_`,
@@ -497,6 +503,7 @@ pub fn query_info(
 ) -> Result<(ServerInfo, QueryMeta), QueryError> {
     let (reply, meta) = query(addr, timeout, false)?;
     let mut info = info_from_rules(&reply.rules);
+    info.gamespy_version = if reply.gs3 { 3 } else { 2 };
     // Battlefield 2 counts only humans in numplayers; bots are flagged per player.
     let bots = reply.players.iter().filter(|p| p.bot).count();
     if bots > 0 {

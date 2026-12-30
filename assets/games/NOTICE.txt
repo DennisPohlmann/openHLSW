@@ -11,9 +11,14 @@ HLSW program did. No ownership is claimed, and the authors of openHLSW take no
 responsibility for these images. If you are a rights holder and want an icon removed,
 please open an issue and it will be removed.
 
-Exceptions: GameType_DH2005.ico (deer head), GameType_GS2.ico (globe with a "2",
-used for GameSpy 2 servers) and GameType_Generic.ico (gamepad, used for games without an
-icon of their own) were drawn for openHLSW and are licensed like openHLSW itself.
+Exceptions: GameType_DH2005.ico (deer head) and GameType_Generic.ico (gamepad, used for
+games without an icon of their own) were drawn for openHLSW and are licensed like
+openHLSW itself.
+
+GameType_GS1.ico, GameType_GS2.ico and GameType_GS3.ico (used for GameSpy 1, 2 and 3
+servers of games without an icon of their own) show the GameSpy logo with the protocol
+version added. GameSpy and its logo belong to their respective owners; the same notice
+applies to them.
 
 GameType_Teeworlds.ico, GameType_Soldat.ico and GameType_Mumble.ico are the icons of
 these open-source projects, used under their licenses (zlib, MIT and BSD-3-Clause; the
