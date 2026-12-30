@@ -13329,22 +13329,35 @@ fn game_facts(ui: &mut Ui, game: AddGame) {
         });
 }
 
-/// Password field: hidden passwords show round dots with a little room between them, like
-/// Windows' password boxes. The dots are painted as anti-aliased circles over invisible
-/// glyphs, because a small font glyph comes out pixelated; cursor and selection still work.
+/// Number of dots a hidden, non-empty password field shows, whatever the password's length.
+const PASSWORD_DOTS: usize = 8;
+
+/// Password field: a hidden password shows a fixed row of [`PASSWORD_DOTS`] round dots, like
+/// Windows' password boxes, so the field never cuts a dot off and does not tell the length.
+/// The text is laid out as invisible glyphs spread evenly over the width of the dots, so
+/// cursor and selection still work (they move along the dots); the dots are painted as
+/// anti-aliased circles, because a small font glyph comes out pixelated.
 fn password_field(ui: &mut Ui, text: &mut String, hide: bool, width: f32) -> egui::Response {
     let font = TextStyle::Body.resolve(ui.style());
+    let radius = (font.size * 0.24).max(2.5);
+    let pitch = radius * 3.0;
+    let span = pitch * PASSWORD_DOTS as f32;
     let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, _wrap: f32| {
-        let line_height = ui.fonts_mut(|f| f.row_height(&font));
-        let dots = "\u{25CF}".repeat(buf.as_str().chars().count());
+        let chars = buf.as_str().chars().count();
+        // tiny invisible glyphs, spaced so that all of them together are as wide as the dots
+        let glyph_font = egui::FontId::new(1.0, font.family.clone());
+        let (line_height, glyph) = ui.fonts_mut(|f| {
+            (f.row_height(&font), f.glyph_width(&glyph_font, '\u{25CF}'))
+        });
+        let spacing = (span / chars.max(1) as f32 - glyph).max(0.0);
         let mut job = egui::text::LayoutJob::default();
         job.append(
-            &dots,
+            &"\u{25CF}".repeat(chars),
             0.0,
             egui::TextFormat {
-                font_id: egui::FontId::new((font.size * 0.62).round(), font.family.clone()),
+                font_id: glyph_font,
                 color: Color32::TRANSPARENT,
-                extra_letter_spacing: 3.0,
+                extra_letter_spacing: spacing,
                 line_height: Some(line_height),
                 valign: Align::Center,
                 ..Default::default()
@@ -13360,20 +13373,19 @@ fn password_field(ui: &mut Ui, text: &mut String, hide: bool, width: f32) -> egu
         edit = edit.layouter(&mut layouter);
     }
     let out = edit.show(ui);
-    if hide {
-        let painter = ui.painter_at(out.text_clip_rect);
+    if hide && !out.galley.is_empty() {
+        // the text rect is only as wide as the galley: clip to the whole field instead
+        let painter = ui.painter_at(out.response.response.rect);
         let color = if ui.is_enabled() {
             ui.visuals().text_color()
         } else {
             ui.visuals().weak_text_color()
         };
-        let radius = (font.size * 0.24).max(2.5);
-        for row in &out.galley.rows {
-            let y = out.galley_pos.y + row.rect().center().y;
-            for glyph in &row.glyphs {
-                let x = out.galley_pos.x + row.pos.x + glyph.pos.x + glyph.advance_width / 2.0;
-                painter.circle_filled(egui::pos2(x, y), radius, color);
-            }
+        let row = out.galley.rows[0].rect();
+        let y = out.galley_pos.y + row.center().y;
+        for i in 0..PASSWORD_DOTS {
+            let x = out.galley_pos.x + row.min.x + (i as f32 + 0.5) * pitch;
+            painter.circle_filled(egui::pos2(x, y), radius, color);
         }
     }
     out.response.response
