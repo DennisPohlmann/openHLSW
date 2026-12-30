@@ -243,6 +243,40 @@ pub fn combo(id_salt: impl egui::AsIdSalt) -> egui::ComboBox<'static> {
     egui::ComboBox::from_id_salt(id_salt).popup_style(popup_rows.into())
 }
 
+/// Closes open menus and dropdowns on clicks egui itself ignores: a click into another
+/// window or on the title bar (the window loses the focus), and a press outside the menu
+/// that is held too long or moves too far to count as a click. Call once per frame, before
+/// the widgets.
+pub fn close_popups_on_click_away(ctx: &egui::Context) {
+    let outside = egui::Id::unique("popup_press_outside");
+    let (focus_lost, pressed, released, clicked, origin) = ctx.input(|i| {
+        let focus_lost = i
+            .events
+            .iter()
+            .any(|e| matches!(e, egui::Event::WindowFocused(false)));
+        let p = &i.pointer;
+        (
+            focus_lost,
+            p.any_pressed(),
+            p.any_released(),
+            p.any_click(),
+            p.press_origin(),
+        )
+    });
+    if pressed {
+        // Menus are on the foreground layer, the rest of the window below it.
+        let away = origin
+            .and_then(|pos| ctx.layer_id_at(pos))
+            .is_none_or(|layer| layer.order != egui::Order::Foreground);
+        ctx.data_mut(|d| d.insert_temp(outside, away));
+    }
+    // A real click is left to egui: it closes the menu, or toggles it on its own button.
+    let long_press = released && !clicked && ctx.data(|d| d.get_temp(outside)) == Some(true);
+    if (focus_lost || long_press) && egui::Popup::is_any_open(ctx) {
+        egui::Popup::close_all(ctx);
+    }
+}
+
 /// The menu bar; its menus and submenus use [`menu_rows`].
 pub fn menu_bar() -> egui::MenuBar {
     egui::MenuBar::new().config(egui::containers::menu::MenuConfig::new().style(menu_rows))
@@ -1182,6 +1216,95 @@ pub fn bold() -> FontFamily {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One frame with a dropdown at the top; returns whether its list is open and its rect.
+    fn combo_frame(
+        ctx: &egui::Context,
+        events: Vec<egui::Event>,
+        t: &mut f64,
+    ) -> (bool, egui::Rect) {
+        *t += 0.1;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            events,
+            time: Some(*t),
+            ..Default::default()
+        };
+        let mut open = false;
+        let mut rect = egui::Rect::NOTHING;
+        let mut out = ctx.run_ui(input, |ui| {
+            close_popups_on_click_away(ui.ctx());
+            let r = combo("c").selected_text("x").show_ui(ui, |ui| {
+                open = true;
+                ui.label("a");
+            });
+            rect = r.response.rect;
+        });
+        out.textures_delta.clear();
+        (open, rect)
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        }
+    }
+
+    /// Opens the dropdown with a click; returns the context and the time.
+    fn open_combo() -> (egui::Context, f64) {
+        let ctx = egui::Context::default();
+        let mut t = 0.0;
+        let (_, rect) = combo_frame(&ctx, vec![], &mut t);
+        let p = rect.center();
+        combo_frame(
+            &ctx,
+            vec![egui::Event::PointerMoved(p), button(p, true)],
+            &mut t,
+        );
+        combo_frame(&ctx, vec![button(p, false)], &mut t);
+        assert!(combo_frame(&ctx, vec![], &mut t).0, "dropdown did not open");
+        (ctx, t)
+    }
+
+    #[test]
+    fn dropdown_closes_when_the_window_loses_focus() {
+        let (ctx, mut t) = open_combo();
+        combo_frame(&ctx, vec![egui::Event::WindowFocused(false)], &mut t);
+        assert!(!combo_frame(&ctx, vec![], &mut t).0);
+    }
+
+    #[test]
+    fn dropdown_closes_on_a_long_press_outside() {
+        let (ctx, mut t) = open_combo();
+        let p = egui::pos2(700.0, 500.0);
+        combo_frame(
+            &ctx,
+            vec![egui::Event::PointerMoved(p), button(p, true)],
+            &mut t,
+        );
+        t += 2.0; // held longer than a click
+        combo_frame(&ctx, vec![button(p, false)], &mut t);
+        assert!(!combo_frame(&ctx, vec![], &mut t).0);
+    }
+
+    #[test]
+    fn dropdown_button_still_toggles() {
+        let (ctx, mut t) = open_combo();
+        let (_, rect) = combo_frame(&ctx, vec![], &mut t);
+        let p = rect.center();
+        combo_frame(&ctx, vec![button(p, true)], &mut t);
+        combo_frame(&ctx, vec![button(p, false)], &mut t);
+        assert!(
+            !combo_frame(&ctx, vec![], &mut t).0,
+            "a click on its button closes it"
+        );
+    }
 
     #[test]
     fn code_points_merge_into_ranges() {

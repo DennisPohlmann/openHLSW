@@ -5060,6 +5060,7 @@ impl eframe::App for OpenHlswApp {
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         theme::snap_text_sizes(ui.ctx());
+        theme::close_popups_on_click_away(ui.ctx());
         theme::update_text_smoothing(ui.ctx(), self.settings.text_smoothing, &self.settings.font);
         // While minimized the window has (almost) no size: laying out the panels now would
         // shrink them and that size would be remembered. Draw nothing until it is restored.

@@ -135,6 +135,7 @@ impl<'a> NativeWindow<'a> {
                 return;
             }
             native = true;
+            crate::theme::close_popups_on_click_away(ui.ctx());
             if ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape)) {
                 close = true;
             }
