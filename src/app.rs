@@ -1217,6 +1217,22 @@ impl Selection {
 /// Game chosen in the "IP/Port" box (HLSW's game list); `None` = detect automatically.
 type AddGame = Option<&'static games::Game>;
 
+/// Puts the address of the selected server into the address field when the selection (or its
+/// address) differs from what the field was last filled with; `None` empties it. Text the
+/// user types stays until then. Returns whether the field was filled again.
+fn refill_address(
+    last: &mut Option<(ServerId, String)>,
+    now: Option<(ServerId, String)>,
+    input: &mut String,
+) -> bool {
+    if *last == now {
+        return false;
+    }
+    *input = now.as_ref().map(|(_, a)| a.clone()).unwrap_or_default();
+    *last = now;
+    true
+}
+
 /// Hint of the address field for the chosen game.
 fn add_game_hint(game: AddGame) -> String {
     match game {
@@ -2017,6 +2033,9 @@ pub struct OpenHlswApp {
     /// Find bar of the Rcon console.
     console_find: Option<ConsoleFind>,
     address_input: String,
+    /// Selected server and its address the address field was last filled with: a change
+    /// fills the field again, a list refresh does not overwrite what the user types.
+    address_shown: Option<(ServerId, String)>,
     add_game: AddGame,
     /// Search text of the game list in the top bar, and whether it was open last frame.
     add_game_search: String,
@@ -2245,6 +2264,7 @@ impl OpenHlswApp {
             console_end_key: None,
             console_find: None,
             address_input: String::new(),
+            address_shown: None,
             add_game: None,
             add_game_search: String::new(),
             add_game_list_open: false,
@@ -2487,6 +2507,19 @@ impl OpenHlswApp {
         self.last_list_refresh = None;
         self.status_message = tr!("Server list: {list_name}", list_name = self.list_name);
         self.save_config();
+    }
+
+    /// The address field shows the address of the selected server (as it would be typed:
+    /// `ip:port:queryport`) and the game list its game, filled again when the selection or its
+    /// address changes; with no server selected the field is empty. Editing the field and
+    /// pressing Enter or "Add" adds a new server, the selected one stays as it is.
+    fn sync_address_input(&mut self) {
+        let selected = self.selected.and_then(|id| self.server(id));
+        let shown = selected.map(|s| (s.id, s.address.to_string()));
+        let game = selected.and_then(|s| s.game.or_else(|| s.info.as_ref().and_then(add_game_of)));
+        if refill_address(&mut self.address_shown, shown, &mut self.address_input) {
+            self.add_game = game;
+        }
     }
 
     fn alloc_id(&mut self) -> ServerId {
@@ -3981,12 +4014,9 @@ impl OpenHlswApp {
                     self.apply(Action::Select(id), ctx);
                     self.save_config();
                 }
-                // Show the (new or existing) server: scroll the list to it.
+                // Show the (new or existing) server: scroll the list to it. The address field
+                // and the game show that server (see `sync_address_input`, `Select`).
                 self.scroll_to_selected = true;
-                self.address_input.clear();
-                // Ready for the next address: the game goes back to "Auto detect" (after the
-                // `Select` above, which takes over the game of the selected server).
-                self.add_game = None;
             }
             Action::AddFromWizard(draft) => {
                 let count = self.servers.len();
@@ -5824,6 +5854,7 @@ impl OpenHlswApp {
                 true,
                 self.game_icons.as_ref(),
             );
+            self.sync_address_input();
             let hint = add_game_hint(self.add_game);
             // The "Add" button gets its place first (at the right edge), the address field the
             // rest: the field can never cover the button, whatever the font or scaling.
@@ -13927,6 +13958,29 @@ mod tests {
         assert_eq!(key(step_game(&bf, None, 0)), key(bf[0]));
         let last = all[all.len() - 1];
         assert_eq!(key(step_game(&all, last, 1)), key(last));
+    }
+
+    #[test]
+    fn address_field_follows_selection() {
+        let addr = "185.242.112.235:17710:29900";
+        let (mut last, mut input) = (None, String::new());
+        // Selecting a server shows its address as it would be typed.
+        assert!(refill_address(&mut last, Some((1, addr.into())), &mut input));
+        assert_eq!(input, addr);
+        // What the user types survives refreshes of the same selection.
+        input = "185.242.112.235:17711:29900".into();
+        assert!(!refill_address(&mut last, Some((1, addr.into())), &mut input));
+        assert_eq!(input, "185.242.112.235:17711:29900");
+        // Another server, or the same server with a changed address, fills the field again.
+        assert!(refill_address(&mut last, Some((2, "1.2.3.4:27015".into())), &mut input));
+        assert_eq!(input, "1.2.3.4:27015");
+        assert!(refill_address(&mut last, Some((2, "1.2.3.4:27016".into())), &mut input));
+        assert_eq!(input, "1.2.3.4:27016");
+        // No server selected: the field is empty (the hint shows).
+        assert!(refill_address(&mut last, None, &mut input));
+        assert!(input.is_empty());
+        // The shown text parses back to the same address: Enter without a change adds no copy.
+        assert_eq!(ServerAddress::parse(addr).unwrap().to_string(), addr);
     }
 
     #[test]
