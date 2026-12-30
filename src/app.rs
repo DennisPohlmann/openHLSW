@@ -12279,7 +12279,7 @@ fn rules_table(
     // "Fit all columns": every column.
     let fit_width = |col: usize| {
         (fit_all || autosize == Some(col)).then(|| {
-            let header = ["", tr!("Key"), tr!("Value")][col];
+            let header = ["#", tr!("Key"), tr!("Value")][col];
             fit_column(
                 ui,
                 header,
@@ -12319,7 +12319,8 @@ fn rules_table(
     }
     table
         .sense(Sense::click())
-        .column(sized(Column::initial(20.0).at_least(14.0), fit0))
+        // Own key: widths saved for the old 20 px column without "#" would cut the header.
+        .keyed_column("#", sized(Column::initial(32.0).at_least(26.0), fit0))
         .column(sized(
             Column::initial(122.0).at_least(60.0).clip(true),
             fit1,
@@ -12330,7 +12331,7 @@ fn rules_table(
         ))
         .column(Column::remainder())
         .header(HEADER_HEIGHT, |mut h| {
-            for (i, title) in ["", "Key", "Value"].into_iter().enumerate() {
+            for (i, title) in ["#", "Key", "Value"].into_iter().enumerate() {
                 h.col(|ui| {
                     if sort_header(ui, p, title, i, sort).0 {
                         autosize_request = Some(i);
