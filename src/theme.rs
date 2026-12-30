@@ -194,8 +194,8 @@ impl Theme {
 
     pub fn label(self) -> &'static str {
         match self {
-            Theme::Light => tr!("White (HLSW classic)"),
-            Theme::Dark => tr!("Black"),
+            Theme::Light => tr!("Light (HLSW classic)"),
+            Theme::Dark => tr!("Dark"),
         }
     }
 }

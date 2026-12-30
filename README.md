@@ -7,7 +7,7 @@ Linux, macOS and FreeBSD, written in Rust. One native binary, no runtime needed.
 
 ![openHLSW](docs/screenshot.png)
 
-![openHLSW Black](docs/screenshot-dark.png)
+![openHLSW Dark](docs/screenshot-dark.png)
 
 **Supported servers**
 
@@ -129,7 +129,7 @@ Chinese (Simplified and Traditional) – the system language by default.
 
 ## Features
 
-Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black in a flat look with blue accent and rounded corners (Black by default).
+Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin Light or Dark in a flat look with blue accent and rounded corners (Dark by default).
 
 **Server list**
 - Several lists; add servers as `IP:port`, host name, `steam://connect/…` or

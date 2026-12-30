@@ -11,7 +11,7 @@ works today, what does not yet, and how to report a barrier.
   matching entry.
 - **Text size and font**: text size 10–16 px and any installed font can be set
   in the settings.
-- **Contrast**: two skins, White and Black, so you can pick the one that is
+- **Contrast**: two skins, Light and Dark, so you can pick the one that is
   easier to read for you.
 - **Status is not shown by color alone**: offline servers turn red and also
   move to the end of the list; ping values are shown as numbers next to the
