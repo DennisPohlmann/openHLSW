@@ -157,7 +157,8 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
 - Refresh every second by default; offline servers turn red, keep their last infos and move
   to the end of the list. The Ping column shows how long ago such a server last answered,
   counting up like HLSW: `Timeout (42s)`, `Timeout (5m 03s)`, `Port unreachable (3h 07m)`,
-  `Timeout (4d 08h), Ø23.9`.
+  `Timeout (4d 08h), Ø23.9`. The Players column of a full server (no free slot for a human
+  player, bots do not count) is red too.
 - The last known infos of every server (name, map, players, ping, version, add-ons, limits,
   offline state, last seen time) are kept in the config, so after a restart the list shows them
   at once and updates them as the answers come in.
