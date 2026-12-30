@@ -2064,6 +2064,9 @@ pub struct OpenHlswApp {
     console_find: Option<ConsoleFind>,
     address_input: String,
     add_game: AddGame,
+    /// Search text of the game list in the top bar, and whether it was open last frame.
+    add_game_search: String,
+    add_game_list_open: bool,
     search: String,
     join_password: String,
     hide_join_password: bool,
@@ -2289,6 +2292,8 @@ impl OpenHlswApp {
             console_find: None,
             address_input: String::new(),
             add_game: None,
+            add_game_search: String::new(),
+            add_game_list_open: false,
             search: String::new(),
             join_password: String::new(),
             hide_join_password: true,
@@ -5825,18 +5830,11 @@ impl OpenHlswApp {
             let mut list_w = list_want.clamp(100.0, (ui.available_width() / 2.0).max(100.0));
             let mut game_w = game_want.clamp(120.0, 240.0);
             let item = ui.spacing().item_spacing.x;
-            // The icon of the chosen game (none for "Auto detect": no gap after the list).
-            let icon_w = if self.game_icons.is_some() && self.add_game.is_some() {
-                16.0 + item
-            } else {
-                0.0
-            };
             let room = ui.available_width()
                 - text_width(ui, tr!("Add"))
                 - text_width(ui, tr!("New server..."))
                 - text_width(ui, "?")
                 - ui.spacing().button_padding.x * 6.0
-                - icon_w
                 - 5.0 * item
                 - MIN_FIELD;
             if list_w + game_w > room {
@@ -5854,82 +5852,24 @@ impl OpenHlswApp {
                     for (name, text) in lists {
                         let r = ui.selectable_label(name == self.list_name, &text);
                         find.item(&r, &name);
+                        if name == self.list_name {
+                            find.current(&r);
+                        }
                         if r.clicked() && name != self.list_name {
                             actions.push(Action::OpenList(name));
                         }
                     }
                     find.finish(ui);
                 });
-            if let (Some(icons), Some(g)) = (&self.game_icons, self.add_game) {
-                icons.show(ui, g.icon, 16.0);
-            }
-            let selected_text = self.add_game.map_or(tr!("Auto detect"), |g| g.name);
-            let add_game = &mut self.add_game;
-            let game_icons = self.game_icons.as_ref();
-            crate::theme::combo("game_type")
-                .selected_text(selected_text)
-                .width(game_w)
-                .height(420.0)
-                .show_ui(ui, |ui| {
-                    ui.set_min_width(game_w);
-                    // Like HLSW: automatic detection first, then the games that cannot be
-                    // detected, then all games.
-                    let mut find = TypeAhead::begin(ui);
-                    // Every row is one full-width button with a slot for the game icon, so
-                    // the highlight runs across the whole list and the names line up.
-                    let icon = egui::IdSalt::new("game_icon");
-                    let slot = GameIcons::slot(ui);
-                    let entry = |ui: &mut Ui, selected: bool, key: &str, name: &str| {
-                        let r = egui::Button::selectable(
-                            selected,
-                            (egui::Atom::custom(icon, slot), name),
-                        )
-                        .atom_ui(ui);
-                        if let (Some(icons), Some(rect)) = (game_icons, r.rect(icon)) {
-                            icons.paint(ui, key, rect);
-                        }
-                        r.response
-                    };
-                    let auto = entry(ui, add_game.is_none(), "", tr!("Auto detect")).on_hover_text(
-                        tr!("Source, Half-Life 1 and CS2 servers are detected automatically"),
-                    );
-                    find.item(&auto, tr!("Auto detect"));
-                    if add_game.is_none() {
-                        find.current(&auto);
-                    }
-                    if auto.clicked() {
-                        *add_game = None;
-                        ui.close();
-                    }
-                    let mut row = |ui: &mut Ui, g: &'static games::Game| {
-                        let selected = add_game.is_some_and(|a| std::ptr::eq(a, g));
-                        let r =
-                            entry(ui, selected, g.icon, g.name).on_hover_text(game_ports_text(g));
-                        find.item(&r, g.name);
-                        if selected {
-                            find.current(&r);
-                        }
-                        if r.clicked() {
-                            *add_game = Some(g);
-                            ui.close();
-                        }
-                    };
-                    ui.label(
-                        RichText::new(tr!("--- Not detectable games ---"))
-                            .color(ui.visuals().weak_text_color()),
-                    );
-                    for g in games::GAMES.iter().filter(|g| g.not_detectable) {
-                        row(ui, g);
-                    }
-                    ui.label(
-                        RichText::new(tr!("--- All games ---"))
-                            .color(ui.visuals().weak_text_color()),
-                    );
-                    for g in games::GAMES {
-                        row(ui, g);
-                    }
-                    find.finish(ui);
-                });
+            game_picker(
+                ui,
+                &mut self.add_game,
+                &mut self.add_game_search,
+                &mut self.add_game_list_open,
+                game_w,
+                true,
+                self.game_icons.as_ref(),
+            );
             let hint = add_game_hint(self.add_game);
             // The "Add" button gets its place first (at the right edge), the address field the
             // rest: the field can never cover the button, whatever the font or scaling.
@@ -12568,7 +12508,9 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
     };
 
     group_box(ui, &p, tr!("1. Game"), width, |ui| {
-        row(ui, tr!("Game:"), Some(true), &mut |ui| game_picker(ui, d, icons));
+        row(ui, tr!("Game:"), Some(true), &mut |ui| {
+            game_picker(ui, &mut d.game, &mut d.search, &mut d.list_open, FORM_FIELD, false, icons)
+        });
         note(
             ui,
             tr!("The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game."),
@@ -12706,8 +12648,16 @@ fn step_game(list: &[AddGame], game: AddGame, step: isize) -> AddGame {
 
 /// Dropdown of the games with a search field on top. The arrow keys change the game right
 /// away (also with the list closed), so the fields below follow.
-fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
-    let name = d.game.map_or(tr!("Auto detect"), |g| g.name);
+fn game_picker(
+    ui: &mut Ui,
+    game: &mut AddGame,
+    search_text: &mut String,
+    list_open: &mut bool,
+    width: f32,
+    hlsw_sections: bool,
+    icons: Option<&GameIcons>,
+) {
+    let name = game.map_or(tr!("Auto detect"), |g| g.name);
     let icon = egui::IdSalt::new("picker_icon");
     let button = Button::new((
         egui::Atom::custom(icon, GameIcons::slot(ui)),
@@ -12715,7 +12665,7 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
         egui::Atom::grow(),
         egui::Atom::custom(egui::IdSalt::new("picker_arrow"), egui::vec2(10.0, 10.0)),
     ))
-    .min_size(egui::vec2(FORM_FIELD, 22.0))
+    .min_size(egui::vec2(width, 22.0))
     .atom_ui(ui);
     // The down arrow of a dropdown (the system fonts may lack the glyph).
     if let Some(r) = button.rect(egui::IdSalt::new("picker_arrow")) {
@@ -12726,7 +12676,7 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
             Stroke::NONE,
         ));
     }
-    if let (Some(icons), Some(g), Some(rect)) = (icons, d.game, button.rect(icon)) {
+    if let (Some(icons), Some(g), Some(rect)) = (icons, *game, button.rect(icon)) {
         icons.paint(ui, g.icon, rect);
     }
     let button = button.response;
@@ -12737,7 +12687,7 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             open = true;
-            let opened = !d.list_open;
+            let opened = !*list_open;
             ui.set_min_width(button.rect.width() - 12.0);
             let (down, up, enter) = ui.input_mut(|i| {
                 (
@@ -12747,10 +12697,10 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
                 )
             });
             if opened {
-                d.search.clear();
+                search_text.clear();
             }
             let search = ui.add(
-                TextEdit::singleline(&mut d.search)
+                TextEdit::singleline(search_text)
                     .hint_text(tr!("Search game..."))
                     .desired_width(f32::INFINITY),
             );
@@ -12758,14 +12708,14 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
             if !search.has_focus() {
                 search.request_focus();
             }
-            let list = game_matches(&d.search);
+            let list = game_matches(search_text);
             let mut moved = opened;
             if search.changed() {
-                d.game = step_game(&list, d.game, 0);
+                *game = step_game(&list, *game, 0);
                 moved = true;
             }
             if down || up {
-                d.game = step_game(&list, d.game, if down { 1 } else { -1 });
+                *game = step_game(&list, *game, if down { 1 } else { -1 });
                 moved = true;
             }
             ui.separator();
@@ -12780,8 +12730,28 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
                     if list.is_empty() {
                         ui.label(RichText::new(tr!("No game found")).color(ui.visuals().weak_text_color()));
                     }
-                    for entry in &list {
-                        let selected = match (entry, d.game) {
+                    // Like HLSW without a search: Auto detect, the games that cannot be
+                    // detected, then all games (Err = section title).
+                    let rows: Vec<Result<AddGame, &str>> = if hlsw_sections && search_text.trim().is_empty() {
+                        std::iter::once(Ok(None))
+                            .chain([Err(tr!("--- Not detectable games ---"))])
+                            .chain(games::GAMES.iter().filter(|g| g.not_detectable).map(|g| Ok(Some(g))))
+                            .chain([Err(tr!("--- All games ---"))])
+                            .chain(games::GAMES.iter().map(|g| Ok(Some(g))))
+                            .collect()
+                    } else {
+                        list.iter().map(|e| Ok(*e)).collect()
+                    };
+                    let mut scrolled = false;
+                    for row in &rows {
+                        let entry = match row {
+                            Ok(entry) => entry,
+                            Err(title) => {
+                                ui.label(RichText::new(*title).color(ui.visuals().weak_text_color()));
+                                continue;
+                            }
+                        };
+                        let selected = match (entry, *game) {
                             (Some(a), Some(b)) => std::ptr::eq(*a, b),
                             (a, b) => a.is_none() && b.is_none(),
                         };
@@ -12792,11 +12762,16 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
                         if let (Some(icons), Some(g), Some(rect)) = (icons, entry, r.rect(row_icon)) {
                             icons.paint(ui, g.icon, rect);
                         }
-                        if selected && moved {
-                            r.response.scroll_to_me(Some(Align::Center));
+                        let r = match entry {
+                            Some(g) => r.response.on_hover_text(game_ports_text(g)),
+                            None => r.response,
+                        };
+                        if selected && moved && !scrolled {
+                            r.scroll_to_me(Some(Align::Center));
+                            scrolled = true;
                         }
-                        if r.response.clicked() {
-                            d.game = *entry;
+                        if r.clicked() {
+                            *game = *entry;
                             ui.close();
                         }
                     }
@@ -12814,10 +12789,10 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
             )
         });
         if down || up {
-            d.game = step_game(&game_matches(""), d.game, if down { 1 } else { -1 });
+            *game = step_game(&game_matches(""), *game, if down { 1 } else { -1 });
         }
     }
-    d.list_open = open;
+    *list_open = open;
 }
 
 /// What the chosen game needs: query, ports, transport, detection, RCON.

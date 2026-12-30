@@ -134,7 +134,7 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
 **Server list**
 - Several lists; add servers as `IP:port`, host name, `steam://connect/…` or
   `IP:gameport:queryport`. Game list like HLSW's (Auto detect, not detectable games, all
-  games): Auto detect finds Valve, GameSpy 1 and GameSpy 2 servers; for the other games
+  games; type to search): Auto detect finds Valve, GameSpy 1 and GameSpy 2 servers; for the other games
   choose the game, the usual port and query port are filled in.
 - **New server...** (button next to Add, menu Server list, Ctrl+N) adds a server step by
   step: choose the game first (type to search, the arrow keys switch the game), then host,

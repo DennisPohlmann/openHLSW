@@ -17,7 +17,7 @@ Type the address in the field at the top and press Enter (or **Add**):
 | `203.0.113.10:16567:29900` | IP, game port **and query port** (games with a separate query port) |
 | `steam://connect/203.0.113.10:27015` | Steam connect link |
 
-The game dropdown next to the field:
+The game dropdown next to the field (type to search for a game):
 
 - **Auto detect** (default): openHLSW tries Valve A2S, GameSpy 2 and GameSpy 1 by itself.
   Source, Half-Life 1 and Counter-Strike 2 servers are always found this way.
