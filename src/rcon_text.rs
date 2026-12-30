@@ -149,19 +149,32 @@ pub fn stock_maps(app_id: u32, folder: &str) -> &'static [&'static str] {
 }
 
 /// `maps *` output: every token ending in ".bsp" (any case: srcds prints the real file
-/// name, say "de_Foo.BSP"), without path and extension.
+/// name, say "de_Foo.BSP"), without path and extension. Current Counter-Strike: Source
+/// builds print the name without extension after the source tag:
+/// `PENDING:   (fs) de_dust2`.
 pub fn parse_map_list(text: &str) -> Vec<String> {
+    let mut maps: Vec<String> = Vec::new();
     // Control characters too: a NUL or escape next to a name is invisible in the console
     // but would hide the map here.
-    let mut maps: Vec<String> = text
-        .split(|c: char| c.is_whitespace() || c.is_control())
-        .filter_map(|t| {
+    for line in text.split(|c: char| c == '\n' || (c.is_control() && c != '\t')) {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        let bsp = tokens.iter().filter_map(|t| {
             let (name, ext) = t.split_at_checked(t.len().checked_sub(4)?)?;
             ext.eq_ignore_ascii_case(".bsp").then_some(name)
-        })
-        .map(|t| t.rsplit(['/', '\\']).next().unwrap_or(t).to_string())
-        .filter(|m| !m.is_empty() && !m.contains(['*', '?']))
-        .collect();
+        });
+        let before = maps.len();
+        maps.extend(bsp.map(|t| t.rsplit(['/', '\\']).next().unwrap_or(t).to_string()));
+        // "(fs) name": the last token after a source tag in brackets, without extension.
+        if maps.len() == before
+            && let [.., tag, name] = tokens[..]
+            && tag.starts_with('(')
+            && tag.ends_with(')')
+            && !name.contains('.')
+        {
+            maps.push(name.rsplit(['/', '\\']).next().unwrap_or(name).to_string());
+        }
+    }
+    maps.retain(|m| !m.is_empty() && !m.contains(['*', '?']));
     maps.sort_by_key(|m| m.to_lowercase());
     maps.dedup();
     maps
@@ -380,6 +393,13 @@ mod tests {
             vec!["cs_office", "de_dust2", "de_late", "de_NewMap"]
         );
         assert!(parse_map_list("é.bs bsp .bsp").is_empty());
+        // Counter-Strike: Source today: names without extension after the source tag.
+        let text = "-------------\nPENDING:   (fs) de_rats_kitchen_2027_b1\n\
+                    PENDING:   (fs) cs_office\r\nPENDING:   (fs) de_x.bsp.bz2\n(fs) a_rats_2021\n";
+        assert_eq!(
+            parse_map_list(text),
+            vec!["a_rats_2021", "cs_office", "de_rats_kitchen_2027_b1"]
+        );
     }
 
     #[test]
