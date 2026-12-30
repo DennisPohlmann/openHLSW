@@ -51,7 +51,7 @@ use crate::server_io::{self, Field};
 use crate::settings::{
     DialogResult, OnConnect, Settings, SettingsDialog, SettingsTab, SoundEvent, StartupSelection,
 };
-use crate::theme::{self, Palette, RowsContextMenu, Theme};
+use crate::theme::{self, Palette, RowsContextMenu, Theme, menu_text};
 use crate::worker::{
     self, Event, Notifier, PortMapper, PortMapping, QueryKind, RconEvent, RconHandle, RconRequest,
     RconStatus, RconTag, ServerId,
@@ -5314,7 +5314,7 @@ impl OpenHlswApp {
         crate::theme::menu_bar().ui(ui, |ui| {
             ui.menu_button(tr!("File"), |ui| {
                 if ui
-                    .button(tr!("Global Player ID Database Editor...\tCtrl+W"))
+                    .button(menu_text(tr!("Global Player ID Database Editor...\tCtrl+W")))
                     .clicked()
                 {
                     actions.push(Action::OpenIdDb(None));
@@ -5343,7 +5343,7 @@ impl OpenHlswApp {
                     }
                 });
                 ui.separator();
-                if ui.button(tr!("Minimize (no traffic)\tCtrl+M")).clicked() {
+                if ui.button(menu_text(tr!("Minimize (no traffic)\tCtrl+M"))).clicked() {
                     actions.push(Action::Minimize { no_traffic: true });
                     ui.close();
                 }
@@ -5406,28 +5406,28 @@ impl OpenHlswApp {
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(tr!("New server...\tCtrl+N")).clicked() {
+                if ui.button(menu_text(tr!("New server...\tCtrl+N"))).clicked() {
                     actions.push(Action::OpenDialog(Dialog::NewServer(Box::default())));
                     ui.close();
                 }
-                if ui.button(tr!("Multi Server Insert...\tCtrl+I")).clicked() {
+                if ui.button(menu_text(tr!("Multi Server Insert...\tCtrl+I"))).clicked() {
                     actions.push(Action::OpenDialog(Dialog::MultiInsert(String::new())));
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(tr!("Refresh\tF5")).clicked() {
+                if ui.button(menu_text(tr!("Refresh\tF5"))).clicked() {
                     actions.push(Action::RefreshAll);
                     ui.close();
                 }
                 if ui
-                    .add_enabled(selected.is_some(), Button::new(tr!("Update\tF6")))
+                    .add_enabled(selected.is_some(), Button::new(menu_text(tr!("Update\tF6"))))
                     .clicked()
                 {
                     actions.push(Action::Refresh(selected.unwrap_or_default()));
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(tr!("Properties...\tCtrl+O")).clicked() {
+                if ui.button(menu_text(tr!("Properties...\tCtrl+O"))).clicked() {
                     actions.push(Action::OpenDialog(Dialog::ListProperties(
                         self.list_name.clone(),
                     )));
@@ -5442,7 +5442,7 @@ impl OpenHlswApp {
                 });
                 ui.separator();
                 ui.menu_button(tr!("Find"), |ui| {
-                    if ui.button(tr!("Server Name\tCtrl+F")).clicked() {
+                    if ui.button(menu_text(tr!("Server Name\tCtrl+F"))).clicked() {
                         actions.push(Action::FocusSearch);
                         ui.close();
                     }
@@ -5455,7 +5455,7 @@ impl OpenHlswApp {
                         ui.close();
                     }
                     if ui
-                        .add_enabled(self.find.is_some(), Button::new(tr!("Find Next\tF3")))
+                        .add_enabled(self.find.is_some(), Button::new(menu_text(tr!("Find Next\tF3"))))
                         .clicked()
                     {
                         actions.push(Action::FindNext);
@@ -5487,12 +5487,12 @@ impl OpenHlswApp {
                 let v = &mut self.settings.view;
                 let mut changed = false;
                 changed |= ui
-                    .checkbox(&mut v.rcon_section, tr!("Rcon Section\tCtrl+R"))
+                    .checkbox(&mut v.rcon_section, menu_text(tr!("Rcon Section\tCtrl+R")))
                     .changed();
                 changed |= ui
-                    .checkbox(&mut v.server_list, tr!("Server List\tCtrl+L"))
+                    .checkbox(&mut v.server_list, menu_text(tr!("Server List\tCtrl+L")))
                     .changed();
-                changed |= ui.checkbox(&mut v.rules, tr!("Rules\tCtrl+U")).changed();
+                changed |= ui.checkbox(&mut v.rules, menu_text(tr!("Rules\tCtrl+U"))).changed();
                 ui.separator();
                 changed |= ui.checkbox(&mut v.password, tr!("Password")).changed();
                 changed |= ui
@@ -6555,7 +6555,13 @@ impl OpenHlswApp {
                         )
                         .with_edit_menu();
                     *input_id = Some(resp.id);
-                    egui::Popup::menu(&arrow).style(crate::theme::menu_rows).show(|ui| {
+                    egui::Popup::menu(&arrow)
+                        // The history stays compact: one text line per command, like HLSW.
+                        .style(|s: &mut egui::Style| {
+                            crate::theme::menu_rows(s);
+                            s.spacing.interact_size.y = 0.0;
+                        })
+                        .show(|ui| {
                         ui.set_min_width(width);
                         if history.is_empty() {
                             ui.label(tr!("No commands yet"));
@@ -9804,11 +9810,11 @@ fn server_table(
 /// "Change ID" submenu: the # of a server is its position in the list.
 fn change_id_menu(ui: &mut Ui, id: ServerId, actions: &mut Vec<Action>) {
     ui.menu_button(tr!("Change ID"), |ui| {
-        if ui.button(tr!("Increase\t+")).clicked() {
+        if ui.button(menu_text(tr!("Increase\t+"))).clicked() {
             actions.push(Action::MoveServer(id, 1));
             ui.close();
         }
-        if ui.button(tr!("Decrease\t-")).clicked() {
+        if ui.button(menu_text(tr!("Decrease\t-"))).clicked() {
             actions.push(Action::MoveServer(id, -1));
             ui.close();
         }
@@ -9836,7 +9842,7 @@ fn server_context_menu(ui: &mut Ui, s: &Server, other_lists: &[String], actions:
     }
     copy_menu(ui, s, actions);
     ui.separator();
-    if ui.button(tr!("Delete\tDel")).clicked() {
+    if ui.button(menu_text(tr!("Delete\tDel"))).clicked() {
         actions.push(Action::Remove(id));
         ui.close();
     }
@@ -9926,13 +9932,13 @@ fn props_dialog(s: &Server) -> Dialog {
 /// Entries of the "Server" menu.
 fn server_menu_items(ui: &mut Ui, s: &Server, other_lists: &[String], actions: &mut Vec<Action>) {
     let id = s.id;
-    if ui.button(tr!("Connect...\tCtrl+G")).clicked() {
+    if ui.button(menu_text(tr!("Connect...\tCtrl+G"))).clicked() {
         actions.push(Action::Connect(id));
         ui.close();
     }
     copy_menu(ui, s, actions);
     ui.separator();
-    if ui.button(tr!("Delete\tCtrl+D")).clicked() {
+    if ui.button(menu_text(tr!("Delete\tCtrl+D"))).clicked() {
         actions.push(Action::Remove(id));
         ui.close();
     }
@@ -9947,11 +9953,11 @@ fn server_menu_items(ui: &mut Ui, s: &Server, other_lists: &[String], actions: &
         actions.push(Action::ResetPing(id));
         ui.close();
     }
-    if ui.button(tr!("Properties...\tCtrl+P")).clicked() {
+    if ui.button(menu_text(tr!("Properties...\tCtrl+P"))).clicked() {
         actions.push(Action::OpenDialog(props_dialog(s)));
         ui.close();
     }
-    if ui.button(tr!("Trace Route...\tCtrl+T")).clicked() {
+    if ui.button(menu_text(tr!("Trace Route...\tCtrl+T"))).clicked() {
         actions.push(Action::TraceRoute(id));
         ui.close();
     }
@@ -12684,6 +12690,7 @@ fn game_picker(
             }
             let search = ui.add(
                 TextEdit::singleline(search_text)
+                    .align(egui::Align2::LEFT_CENTER)
                     .hint_text(tr!("Search game..."))
                     .desired_width(f32::INFINITY),
             );
@@ -13033,17 +13040,17 @@ impl EditMenu for egui::Response {
         self.rows_context_menu(|ui| {
             let ctx = ui.ctx().clone();
             let mut command = None;
-            if ui.button(tr!("Cut\tCtrl+X")).clicked() {
+            if ui.button(menu_text(tr!("Cut\tCtrl+X"))).clicked() {
                 command = Some(egui::ViewportCommand::RequestCut);
             }
-            if ui.button(tr!("Copy\tCtrl+C")).clicked() {
+            if ui.button(menu_text(tr!("Copy\tCtrl+C"))).clicked() {
                 command = Some(egui::ViewportCommand::RequestCopy);
             }
-            if ui.button(tr!("Paste\tCtrl+V")).clicked() {
+            if ui.button(menu_text(tr!("Paste\tCtrl+V"))).clicked() {
                 command = Some(egui::ViewportCommand::RequestPaste);
             }
             ui.separator();
-            if ui.button(tr!("Select All\tCtrl+A")).clicked() {
+            if ui.button(menu_text(tr!("Select All\tCtrl+A"))).clicked() {
                 if let Some(mut state) = egui::TextEdit::load_state(&ctx, field.id) {
                     let all = egui::text::CCursorRange::two(
                         egui::text::CCursor::new(0),

@@ -203,13 +203,13 @@ impl Theme {
 /// Rows of dropdown lists and menus: the row under the mouse or the keyboard focus is
 /// highlighted (light blue with dark text in the light skin, blue with white text in the dark
 /// one), the current entry of a dropdown a little stronger. The popups lay out top-down
-/// justified, so the highlight runs across the whole width. Rows are one text line high and
-/// touch each other, like the lists of HLSW.
+/// justified, so the highlight runs across the whole width. Rows are 23 px apart at 100 %,
+/// like the menus and lists of HLSW.
 pub fn popup_rows(style: &mut egui::Style) {
     let s = &mut style.spacing;
     s.item_spacing.y = 0.0;
     s.button_padding.y = 0.0;
-    s.interact_size.y = 0.0;
+    s.interact_size.y = 21.0;
     let theme = if style.visuals.dark_mode {
         Theme::Dark
     } else {
@@ -236,6 +236,17 @@ pub fn popup_rows(style: &mut egui::Style) {
 pub fn menu_rows(style: &mut egui::Style) {
     egui::containers::menu::menu_style(style);
     popup_rows(style);
+}
+
+/// A menu entry "Text\tCtrl+X": the shortcut right-aligned in its own column, like HLSW.
+pub fn menu_text(label: &str) -> egui::Atoms<'_> {
+    use egui::IntoAtoms as _;
+    match label.split_once('\t') {
+        Some((text, key)) => {
+            (text, egui::Atom::grow(), egui::RichText::new(key).weak()).into_atoms()
+        }
+        None => label.into_atoms(),
+    }
 }
 
 /// A dropdown whose list uses [`popup_rows`].
