@@ -384,6 +384,8 @@ pub fn apply(ctx: &egui::Context, theme: Theme) {
             dormant_handle_opacity: 0.25,
             active_handle_opacity: 0.35,
             interact_handle_opacity: 0.55,
+            // egui fades the first and last row of every scroll area; it read as a blur.
+            fade: egui::style::ScrollFadeStyle { strength: 0.0, ..Default::default() },
             ..egui::style::ScrollStyle::floating()
         };
     });
@@ -1198,6 +1200,13 @@ mod tests {
         }
         assert_eq!(TextSize::Px10.zoom(), 10.0 / BODY_SIZE);
         assert_eq!(TextSize::default(), TextSize::Px12);
+    }
+
+    #[test]
+    fn scroll_areas_do_not_fade_their_edges() {
+        let ctx = egui::Context::default();
+        apply(&ctx, Theme::Dark);
+        assert_eq!(ctx.global_style().spacing.scroll.fade.strength, 0.0);
     }
 
     #[test]
