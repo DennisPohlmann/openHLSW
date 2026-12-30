@@ -167,7 +167,7 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
 - Server info with game icon, an icon of the server's operating system (Linux, Windows,
   macOS, FreeBSD, Android, iOS; only when the server reports it) and HLSW's ping graph (fixed scale, green → yellow → red);
   right-click a value (name, address, map, …) to copy it, its line or all details.
-- Players with country flag and – via RCON `status` – ping, loss, Steam ID and IP;
+- Players with the country flag in front of the name and – via RCON `status` – ping, loss, Steam ID and IP;
   Battlefield 2 score, deaths, skill, team and bots straight from the query.
 - Counter-Strike 2 answers the player query without players: with RCON the player list
   comes from `status` instead (no score; updated with Auto Update Status, every 30 s by

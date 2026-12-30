@@ -11083,9 +11083,9 @@ struct PlayerTableData<'a> {
 /// Columns openHLSW has no data for are shown greyed out in the header menu, like HLSW does
 /// for games that do not provide them. Kills, deaths, teams, damage and health come from the
 /// server log (Get Log / Auto Update Status), ID, Global ID, ping, loss, rate, slot and
-/// address from RCON `status`, country and provider from the address.
-const PLAYER_COLUMNS: [(&str, bool, f32, f32); 31] = [
-    ("Country", true, 20.0, 20.0),
+/// address from RCON `status`, country and provider from the address. The country flag is
+/// drawn in front of the name: a column of its own stood empty before "#" without a flag.
+const PLAYER_COLUMNS: [(&str, bool, f32, f32); 30] = [
     ("#", true, 24.0, 20.0),
     ("Name", true, 200.0, 80.0),
     ("Score", true, 40.0, 30.0),
@@ -11117,6 +11117,19 @@ const PLAYER_COLUMNS: [(&str, bool, f32, f32); 31] = [
     ("Statistics - Damage (HP,Armor)", true, 90.0, 50.0),
     ("Health (HP,Armor)", true, 70.0, 40.0),
 ];
+
+/// Size of the country flag in front of a player's name (3:2, see [`Flags::show`]).
+const FLAG_HEIGHT: f32 = 11.0;
+const FLAG_WIDTH: f32 = FLAG_HEIGHT * 1.5;
+
+/// Columns of the players list drawn for the shown titles (saved in the settings). Titles
+/// that are no column (any more, such as "Country" of older versions) are left out.
+fn player_columns(shown: &[String]) -> Vec<&'static (&'static str, bool, f32, f32)> {
+    PLAYER_COLUMNS
+        .iter()
+        .filter(|c| c.1 && (c.0 == "Name" || shown.iter().any(|h| h == c.0)))
+        .collect()
+}
 
 /// Sort key of a players list cell.
 #[derive(PartialEq)]
@@ -11185,7 +11198,6 @@ fn player_cell(r: &PlayerRow, title: &str) -> (String, CellKey) {
         (t, k)
     };
     match title {
-        "Country" => text(r.country.to_uppercase()),
         "#" => (String::new(), CellKey::Num(r.player.index as f64)),
         "Name" => text(r.player.name.clone()),
         "Score" | "Frags" => (
@@ -11369,10 +11381,7 @@ fn players_table(
     let autosize = take_autosize(ui, "players");
     let mut autosize_request = None;
     let visible = |title: &str| title == "Name" || data.shown.iter().any(|h| h == title);
-    let columns: Vec<_> = PLAYER_COLUMNS
-        .iter()
-        .filter(|c| c.1 && visible(c.0))
-        .collect();
+    let columns = player_columns(data.shown);
     // Unavailable columns are listed greyed out, like in HLSW.
     let menu_items: Vec<(&str, bool, bool)> = PLAYER_COLUMNS
         .iter()
@@ -11391,6 +11400,9 @@ fn players_table(
                     title,
                     list.iter().map(|r| match title {
                         "#" => (format!("{:02}", number(r)), 0.0),
+                        "Name" if data.flags.is_some_and(|f| f.has(&r.country)) => {
+                            (r.player.name.clone(), FLAG_WIDTH + ui.spacing().item_spacing.x)
+                        }
                         _ => (player_cell(r, title).0, 0.0),
                     }),
                 )
@@ -11412,11 +11424,7 @@ fn players_table(
     for (i, &&(title, _, w, min)) in columns.iter().enumerate() {
         table = table.keyed_column(
             title,
-            if title == "Country" {
-                Column::exact(w)
-            } else {
-                sized(Column::initial(w).at_least(min).clip(true), fit_widths[i])
-            },
+            sized(Column::initial(w).at_least(min).clip(true), fit_widths[i]),
         );
     }
     table
@@ -11424,8 +11432,7 @@ fn players_table(
         .header(HEADER_HEIGHT, |mut h| {
             for (i, &&(title, ..)) in columns.iter().enumerate() {
                 h.col(|ui| {
-                    let label = if title == "Country" { "" } else { title };
-                    let (auto, resp) = sort_header(ui, p, label, title, sort);
+                    let (auto, resp) = sort_header(ui, p, title, title, sort);
                     if auto {
                         autosize_request = Some(i);
                     }
@@ -11455,20 +11462,19 @@ fn players_table(
                 row.set_selected(sel.contains(&r.player.name));
                 for &&(title, ..) in &columns {
                     row.col(|ui| match title {
-                        "Country" => {
+                        "#" => {
+                            ui.label(format!("{n:02}"));
+                        }
+                        "Name" => {
+                            // Known country: its flag in front of the name, no gap without.
                             if let Some(f) = data.flags.filter(|f| f.has(&r.country)) {
                                 let tip = if r.country_name.is_empty() {
                                     r.country.to_uppercase()
                                 } else {
                                     r.country_name.clone()
                                 };
-                                f.show(ui, &r.country, 11.0).on_hover_text(tip);
+                                f.show(ui, &r.country, FLAG_HEIGHT).on_hover_text(tip);
                             }
-                        }
-                        "#" => {
-                            ui.label(format!("{n:02}"));
-                        }
-                        "Name" => {
                             // Global ID Database type colours the name (Friend, Lamer, …).
                             let mut text = RichText::new(&r.player.name);
                             if let Some([red, g, b]) = r.db.as_ref().and_then(|e| e.kind.color()) {
@@ -14110,6 +14116,17 @@ mod tests {
         assert_eq!(band_rows(55.0, 200.0, 10.0, 5), None);
         assert_eq!(band_rows(-20.0, -5.0, 10.0, 5), None);
         assert_eq!(band_rows(0.0, 5.0, 10.0, 0), None);
+    }
+
+    #[test]
+    fn players_list_starts_with_number_column() {
+        // An empty flag column before "#" came back before: the flag belongs to the name.
+        let mut shown = crate::settings::ViewOptions::default().player_columns;
+        assert_eq!(player_columns(&shown)[0].0, "#");
+        // Settings of older versions still list "Country".
+        shown.insert(0, "Country".into());
+        assert_eq!(player_columns(&shown)[0].0, "#");
+        assert!(PLAYER_COLUMNS.iter().all(|c| c.0 != "Country"));
     }
 
     #[test]

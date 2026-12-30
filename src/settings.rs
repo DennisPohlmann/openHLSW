@@ -811,7 +811,6 @@ impl Default for ViewOptions {
             window_scale: 1.0,
             hidden_server_columns: Vec::new(),
             player_columns: [
-                "Country",
                 "#",
                 "Name",
                 "Frags",
