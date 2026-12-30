@@ -1279,13 +1279,33 @@ fn has_port(input: &str) -> bool {
 
 /// Game of the list that matches a detected server (shown when it is selected).
 fn add_game_of(info: &ServerInfo) -> AddGame {
-    if info.gamespy {
-        None
-    } else if info.goldsrc {
-        games::by_key("HL")
+    // The game of the list with the server's icon; else the base game's (BF2 mod →
+    // Battlefield 2, unknown Source mod → Half-Life 2); a bare GameSpy server stays None.
+    let (protocol, icons) = if info.gamespy {
+        let v = info.gamespy_version;
+        let base = info.folder.split('/').next().unwrap_or_default();
+        let protocol = if v == 1 { Protocol::GameSpy1 } else { Protocol::GameSpy2 };
+        (
+            protocol,
+            [
+                game_icons::icon_for_gamespy(&info.folder, v),
+                game_icons::icon_for_gamespy(base, v),
+            ],
+        )
     } else {
-        games::by_key("HL2")
-    }
+        let icon = game_icons::icon_for_server(info.real_app_id(), &info.folder);
+        (Protocol::A2s, [icon, if info.goldsrc { "HL" } else { "HL2" }])
+    };
+    // Same icon, older version: Counter-Strike 1.5, Half-Life (WON).
+    const OLDER: [&str; 2] = ["CS15", "HLWON"];
+    icons.iter().find_map(|icon| {
+        let hits: Vec<_> =
+            games::GAMES.iter().filter(|g| g.protocol == protocol && g.icon == *icon).collect();
+        hits.iter()
+            .find(|g| g.name.eq_ignore_ascii_case(&info.game))
+            .or_else(|| hits.iter().find(|g| !OLDER.contains(&g.key)))
+            .copied()
+    })
 }
 
 const COPYRIGHT_HOLDER: &str = "the openHLSW contributors";
@@ -2040,6 +2060,8 @@ pub struct OpenHlswApp {
     /// Search text of the game list in the top bar, and whether it was open last frame.
     add_game_search: String,
     add_game_list_open: bool,
+    /// The selected server's game as last detected, to follow it until picked by hand.
+    add_game_detected: AddGame,
     search: String,
     join_password: String,
     hide_join_password: bool,
@@ -2268,6 +2290,7 @@ impl OpenHlswApp {
             add_game: None,
             add_game_search: String::new(),
             add_game_list_open: false,
+            add_game_detected: None,
             search: String::new(),
             join_password: String::new(),
             hide_join_password: true,
@@ -2519,7 +2542,15 @@ impl OpenHlswApp {
         let game = selected.and_then(|s| s.game.or_else(|| s.info.as_ref().and_then(add_game_of)));
         if refill_address(&mut self.address_shown, shown, &mut self.address_input) {
             self.add_game = game;
+        } else if !same_game(game, self.add_game_detected)
+            && same_game(self.add_game, self.add_game_detected)
+            && self.address_shown.as_ref().is_some_and(|(_, a)| *a == self.address_input)
+        {
+            // Recognized later (first answer): follow, unless the game was picked by hand
+            // or another address is being typed.
+            self.add_game = game;
         }
+        self.add_game_detected = game;
     }
 
     fn alloc_id(&mut self) -> ServerId {
@@ -12622,13 +12653,17 @@ fn game_matches(search: &str) -> Vec<AddGame> {
         .collect()
 }
 
+/// Both the same entry of the game list (or both "Auto detect").
+fn same_game(a: AddGame, b: AddGame) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => std::ptr::eq(a, b),
+        (a, b) => a.is_none() && b.is_none(),
+    }
+}
+
 /// The entry `step` rows away from `game` in `list` (the first one when it is not there).
 fn step_game(list: &[AddGame], game: AddGame, step: isize) -> AddGame {
-    let same = |e: &AddGame| match (e, game) {
-        (Some(a), Some(b)) => std::ptr::eq(*a, b),
-        (a, b) => a.is_none() && b.is_none(),
-    };
-    let Some(pos) = list.iter().position(same) else {
+    let Some(pos) = list.iter().position(|e| same_game(*e, game)) else {
         return list.first().copied().unwrap_or(game);
     };
     let next = (pos as isize + step).clamp(0, list.len() as isize - 1);
@@ -12648,12 +12683,16 @@ fn game_picker(
 ) {
     let name = game.map_or(tr!("Auto detect"), |g| g.name);
     let icon = egui::IdSalt::new("picker_icon");
-    let button = Button::new((
-        egui::Atom::custom(icon, GameIcons::slot(ui)),
+    let mut atoms = egui::Atoms::new((
         name,
         egui::Atom::grow(),
         egui::Atom::custom(egui::IdSalt::new("picker_arrow"), egui::vec2(10.0, 10.0)),
-    ))
+    ));
+    // The icon slot only with an icon to show: "Auto detect" starts at the left edge.
+    if icons.is_some() && game.is_some() {
+        atoms.push_left(egui::Atom::custom(icon, GameIcons::slot(ui)));
+    }
+    let button = Button::new(atoms)
     .min_size(egui::vec2(width, 22.0))
     .atom_ui(ui);
     // The down arrow of a dropdown (the system fonts may lack the glyph).
@@ -12741,10 +12780,7 @@ fn game_picker(
                                 continue;
                             }
                         };
-                        let selected = match (entry, *game) {
-                            (Some(a), Some(b)) => std::ptr::eq(*a, b),
-                            (a, b) => a.is_none() && b.is_none(),
-                        };
+                        let selected = same_game(*entry, *game);
                         let label = entry.map_or(tr!("Auto detect"), |g| g.name);
                         let r = Button::selectable(selected, (egui::Atom::custom(row_icon, slot), label))
                             .min_size(egui::vec2(ui.available_width(), 0.0))
@@ -13884,6 +13920,32 @@ fn status_line(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn add_game_of_maps_detected_servers_to_the_game_list() {
+        use super::*;
+        let key = |info: ServerInfo| add_game_of(&info).map(|g| g.key);
+        let gs = |folder: &str, v: u8| ServerInfo {
+            gamespy: true,
+            gamespy_version: v,
+            folder: folder.into(),
+            ..Default::default()
+        };
+        assert_eq!(key(gs("battlefield2", 3)), Some("BF2"));
+        assert_eq!(key(gs("battlefield2/xpack", 3)), Some("BF2"));
+        assert_eq!(key(gs("somegame", 2)), None);
+        let a2s = |app_id: u16, folder: &str, goldsrc: bool| ServerInfo {
+            app_id,
+            folder: folder.into(),
+            goldsrc,
+            ..Default::default()
+        };
+        assert_eq!(key(a2s(10, "cstrike", true)), Some("CS16"));
+        assert_eq!(key(a2s(70, "valve", true)), Some("HL"));
+        assert_eq!(key(a2s(730, "csgo", false)), Some("CS2"));
+        assert_eq!(key(a2s(4000, "garrysmod", false)), Some("GMod"));
+        assert_eq!(key(a2s(0, "unknownmod", false)), Some("HL2"));
+    }
+
     use super::*;
 
     #[test]
