@@ -732,5 +732,7 @@
  "No microphone": "Kein Mikrofon",
  "No sound device": "Kein Audiogerät",
  "Platform": "Plattform",
- "Admin": "Admin"
+ "Admin": "Admin",
+ "Not added yet": "Noch nicht hinzugefügt",
+ "Not added yet: click \"Add\" or press Enter to keep this server": "Noch nicht hinzugefügt: „Hinzufügen“ klicken oder Enter drücken, um diesen Server zu behalten"
 }

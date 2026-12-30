@@ -68,6 +68,8 @@ const STATUS_RETRY_AFTER_ERROR: u32 = 60;
 /// Rules (cvars) change rarely; they are queried less often than info/players.
 const RULES_REFRESH: Duration = Duration::from_secs(10);
 /// Time for the first log line after Get Log (`log on` and every RCON command are logged).
+/// Typing pause before the address field makes an entry in the list (see `update_draft`).
+const ADDRESS_PAUSE: Duration = Duration::from_millis(800);
 const LOG_WAIT: Duration = Duration::from_secs(15);
 /// Queries per second to one IP address, for all servers on it together (at least the
 /// per-server limit). Game server hosters run many servers on one address and their
@@ -262,6 +264,9 @@ struct Server {
     log_http: bool,
     /// Get Log succeeded at this time and no log line has arrived since.
     log_waiting: Option<Instant>,
+    /// Typed into the address field and not added with "Add" yet: shown in italics and not
+    /// saved (see [`App::update_draft`]).
+    draft: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -354,7 +359,13 @@ impl Server {
             log_target: None,
             log_http: false,
             log_waiting: None,
+            draft: false,
         }
+    }
+
+    /// Typed into the address field and not recognized yet: typing still changes it.
+    fn editable_draft(&self) -> bool {
+        self.draft && self.info.is_none()
     }
 
     /// Key of the shared query budget of all servers on the same IP address.
@@ -970,6 +981,8 @@ type PlayerCol = &'static str;
 
 enum Action {
     Select(ServerId),
+    /// The address field was typed in: an entry follows after a pause (`update_draft`).
+    AddressEdited,
     Add,
     /// "New server" wizard → OK.
     AddFromWizard(Box<NewServerDraft>),
@@ -2099,6 +2112,11 @@ pub struct OpenHlswApp {
     add_game_list_open: bool,
     /// The selected server's game as last detected, to follow it until picked by hand.
     add_game_detected: AddGame,
+    /// When the address field was last typed in (or the game picked for the entry being
+    /// typed): the entry is made after a short pause (see [`App::update_draft`]).
+    address_edit: Option<Instant>,
+    /// The entry made from the address field; it can be changed until the server answers.
+    draft_id: Option<ServerId>,
     search: String,
     join_password: String,
     hide_join_password: bool,
@@ -2328,6 +2346,8 @@ impl OpenHlswApp {
             add_game_search: String::new(),
             add_game_list_open: false,
             add_game_detected: None,
+            address_edit: None,
+            draft_id: None,
             search: String::new(),
             join_password: String::new(),
             hide_join_password: true,
@@ -2505,6 +2525,11 @@ impl OpenHlswApp {
         updated
     }
 
+    /// The servers to save: entries typed into the address field count only after "Add".
+    fn saved_servers(servers: &[Server]) -> Vec<SavedServer> {
+        servers.iter().filter(|s| !s.draft).map(Self::saved_server).collect()
+    }
+
     fn saved_server(s: &Server) -> SavedServer {
         SavedServer {
             address: s.address.to_string(),
@@ -2554,7 +2579,7 @@ impl OpenHlswApp {
         if keep_current {
             let current = SavedList {
                 name: std::mem::take(&mut self.list_name),
-                servers: self.servers.iter().map(Self::saved_server).collect(),
+                servers: Self::saved_servers(&self.servers),
             };
             self.other_lists.push(current);
         }
@@ -2591,6 +2616,90 @@ impl OpenHlswApp {
             self.add_game = game;
         }
         self.add_game_detected = game;
+    }
+
+    /// The entry made from the address field while the server has not answered yet (it is
+    /// still changed by typing and by the game list).
+    fn editable_draft(&self) -> Option<ServerId> {
+        self.draft_id
+            .filter(|&id| self.server(id).is_some_and(Server::editable_draft))
+    }
+
+    /// The address typed into the address field, completed with the chosen game's usual
+    /// ports; `None` if it is not a valid address.
+    fn typed_address(&self, input: &str) -> Option<ServerAddress> {
+        let mut address = ServerAddress::parse(input)?;
+        if let Some(g) = self.add_game {
+            // Without a port in the input the game's usual port is meant.
+            if g.default_port > 0 && !has_port(input) {
+                address.port = g.default_port;
+            }
+            // Query port of the game (ArmA 2303, ARK game port + 19238 …).
+            if address.query_port.is_none() {
+                address.query_port = g.query_port(address.port);
+            }
+        }
+        Some(address)
+    }
+
+    fn new_server(&mut self, address: ServerAddress) -> ServerId {
+        let id = self.alloc_id();
+        let mut server = Server::new(id, address, &self.notifier);
+        server.console_cache = self.settings.console_cache.max(1);
+        // The chosen game decides how the server is queried; A2S and GameSpy servers without
+        // a game are detected.
+        server.game = self
+            .add_game
+            .filter(|g| g.protocol != Protocol::A2s || g.port_diff != 0);
+        self.servers.push(server);
+        id
+    }
+
+    /// Removes the entry still being typed, so that no unknown server is left in the list.
+    /// Answers to its address are ignored from then on (they come for its id).
+    fn drop_editable_draft(&mut self) {
+        let Some(id) = self.editable_draft() else { return };
+        self.servers.retain(|s| s.id != id);
+        self.draft_id = None;
+        if self.selected == Some(id) {
+            self.selected = None;
+            // Keep what is typed: no server selected must not empty the field.
+            self.address_shown = None;
+        }
+    }
+
+    /// A short pause after typing in the address field (or picking the game for the entry
+    /// being typed) makes an entry in the list and asks the server, without "Add": the game
+    /// list shows "Auto detect" unless picked by hand. Until the server answers, further
+    /// typing changes that entry; after that the next change makes a new one. The pause keeps
+    /// half-typed addresses (54.37.245.5 on the way to …51) from being asked. Entries are
+    /// only saved with "Add" (or Enter).
+    fn update_draft(&mut self, ctx: &egui::Context) {
+        let Some(at) = self.address_edit else { return };
+        let left = ADDRESS_PAUSE.saturating_sub(at.elapsed());
+        if !left.is_zero() {
+            ctx.request_repaint_after(left);
+            return;
+        }
+        self.address_edit = None;
+        // A new entry for the changed address, so that answers to the old one do not count.
+        self.drop_editable_draft();
+        let input = self.address_input.trim().to_string();
+        let Some(address) = self.typed_address(&input) else { return };
+        if self.servers.iter().any(|s| s.address == address) {
+            return;
+        }
+        let id = self.new_server(address);
+        if let Some(s) = self.server_mut(id) {
+            s.draft = true;
+        }
+        self.draft_id = Some(id);
+        self.selected = Some(id);
+        self.history_pos = None;
+        // The field keeps what is typed (see `refill_address`).
+        self.address_shown = self.server(id).map(|s| (id, s.address.to_string()));
+        self.scroll_to_selected = true;
+        self.refresh(id, true);
     }
 
     fn alloc_id(&mut self) -> ServerId {
@@ -4003,7 +4112,7 @@ impl OpenHlswApp {
 
     fn save_config(&mut self) {
         let config = Config {
-            servers: self.servers.iter().map(Self::saved_server).collect(),
+            servers: Self::saved_servers(&self.servers),
             list_name: self.list_name.clone(),
             other_lists: self.other_lists.clone(),
             connect_log: self.connect_log.clone(),
@@ -4030,6 +4139,10 @@ impl OpenHlswApp {
         };
         match action {
             Action::Select(id) => {
+                if self.editable_draft().is_some_and(|d| d != id) {
+                    self.address_edit = None;
+                    self.drop_editable_draft();
+                }
                 if let Some(s) = self.server(id) {
                     if let Some(g) = s.game {
                         self.add_game = Some(g);
@@ -4044,7 +4157,18 @@ impl OpenHlswApp {
                     self.save_config();
                 }
             }
+            Action::AddressEdited => {
+                // A new entry starts at "Auto detect", unless the game was picked by hand.
+                if self.editable_draft().is_none()
+                    && same_game(self.add_game, self.add_game_detected)
+                {
+                    self.add_game = None;
+                }
+                self.address_edit = Some(Instant::now());
+                ctx.request_repaint_after(ADDRESS_PAUSE);
+            }
             Action::Add => {
+                self.address_edit = None;
                 let input = self.address_input.trim().to_string();
                 if input.is_empty() {
                     self.status_message =
@@ -4052,39 +4176,37 @@ impl OpenHlswApp {
                     return;
                 }
                 // Problems are shown in a message box (the status bar is easy to miss).
-                let Some(mut address) = ServerAddress::parse(&input) else {
+                let Some(address) = self.typed_address(&input) else {
                     let text = tr!("Invalid address: {input}", input = input);
                     self.status_message = text.clone();
                     self.dialog = Some(Dialog::Message(tr!("Add").into(), text));
                     return;
                 };
-                if let Some(g) = self.add_game {
-                    // Without a port in the input the game's usual port is meant.
-                    if g.default_port > 0 && !has_port(&input) {
-                        address.port = g.default_port;
-                    }
-                    // Query port of the game (ArmA 2303, ARK game port + 19238 …).
-                    if address.query_port.is_none() {
-                        address.query_port = g.query_port(address.port);
-                    }
+                // Typed on after the entry was made (Enter before the pause): no stale entry.
+                if self
+                    .editable_draft()
+                    .and_then(|id| self.server(id))
+                    .is_some_and(|s| s.address != address)
+                {
+                    self.drop_editable_draft();
                 }
                 // Each server list has its own servers: the same server can be in several lists.
-                if let Some(existing) = self.servers.iter().find(|s| s.address == address) {
+                if let Some(existing) = self.servers.iter_mut().find(|s| s.address == address) {
                     let id = existing.id;
-                    self.status_message =
-                        tr!("{address} is already in the list", address = address);
+                    if existing.draft {
+                        // The entry made while typing is kept from now on.
+                        existing.draft = false;
+                        self.draft_id = None;
+                        self.status_message = tr!("Added {address}", address = address);
+                    } else {
+                        self.status_message =
+                            tr!("{address} is already in the list", address = address);
+                    }
                     self.apply(Action::Select(id), ctx);
+                    self.save_config();
                 } else {
-                    let id = self.alloc_id();
                     self.status_message = tr!("Added {address}", address = address);
-                    let mut server = Server::new(id, address, &self.notifier);
-                    server.console_cache = self.settings.console_cache.max(1);
-                    // The chosen game decides how the server is queried; A2S and GameSpy
-                    // servers without a game are detected.
-                    server.game = self
-                        .add_game
-                        .filter(|g| g.protocol != Protocol::A2s || g.port_diff != 0);
-                    self.servers.push(server);
+                    let id = self.new_server(address);
                     self.apply(Action::Select(id), ctx);
                     self.save_config();
                 }
@@ -4182,7 +4304,7 @@ impl OpenHlswApp {
                 }
                 let current = SavedList {
                     name: std::mem::replace(&mut self.list_name, name),
-                    servers: self.servers.iter().map(Self::saved_server).collect(),
+                    servers: Self::saved_servers(&self.servers),
                 };
                 self.other_lists.push(current);
                 self.servers.clear();
@@ -4377,7 +4499,7 @@ impl OpenHlswApp {
                 let fields = chosen(&draft.fields);
                 let mut lists = vec![SavedList {
                     name: self.list_name.clone(),
-                    servers: self.servers.iter().map(Self::saved_server).collect(),
+                    servers: Self::saved_servers(&self.servers),
                 }];
                 {
                     // Entries of an old config take the old global RCON options.
@@ -5124,6 +5246,7 @@ impl eframe::App for OpenHlswApp {
         #[cfg(windows)]
         crate::win_focus::restore_keyboard_focus();
         self.process_events();
+        self.update_draft(ctx);
         if let Some(tab) = self.restore_tab.take() {
             self.apply(Action::SwitchTab(tab), ctx);
         }
@@ -5973,6 +6096,7 @@ impl OpenHlswApp {
                     }
                     find.finish(ui);
                 });
+            let game_before = self.add_game;
             game_picker(
                 ui,
                 &mut self.add_game,
@@ -5982,6 +6106,10 @@ impl OpenHlswApp {
                 true,
                 self.game_icons.as_ref(),
             );
+            // The game picked for the entry being typed applies to it (see `update_draft`).
+            if !same_game(self.add_game, game_before) && self.editable_draft().is_some() {
+                self.address_edit = Some(Instant::now() - ADDRESS_PAUSE);
+            }
             self.sync_address_input();
             let hint = add_game_hint(self.add_game);
             // The "Add" button gets its place first (at the right edge), the address field the
@@ -6015,6 +6143,9 @@ impl OpenHlswApp {
                             .desired_width(ui.available_width()),
                     )
                     .with_edit_menu();
+                if input.changed() {
+                    actions.push(Action::AddressEdited);
+                }
                 if input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                     actions.push(Action::Add);
                 }
@@ -9873,12 +10004,25 @@ fn server_table(
                                 } else {
                                     tr!("Without password")
                                 });
-                                let mut name =
-                                    RichText::new(info.map(|i| i.name.clone()).unwrap_or_default());
+                                let mut name = RichText::new(match info {
+                                    Some(i) => i.name.clone(),
+                                    None if s.draft => tr!("Not added yet").into(),
+                                    None => String::new(),
+                                });
                                 if let (Some(c), false) = (red, sel) {
                                     name = name.color(c);
                                 }
-                                ui.add(Label::new(name).wrap_mode(fit(ui)).selectable(false));
+                                // Typed into the address field, not added yet: in italics.
+                                if s.draft {
+                                    name = name.italics();
+                                }
+                                let label =
+                                    ui.add(Label::new(name).wrap_mode(fit(ui)).selectable(false));
+                                if s.draft {
+                                    label.on_hover_text(tr!(
+                                        "Not added yet: click \"Add\" or press Enter to keep this server"
+                                    ));
+                                }
                             });
                         }
                         Col::Game => {
@@ -14481,6 +14625,20 @@ mod tests {
     #[test]
     fn status_line_without_room_for_a_name_does_not_panic() {
         assert!(parse_status_players("x '\n  '\n").is_empty());
+    }
+
+    #[test]
+    fn typed_entries_are_saved_only_after_add() {
+        let (notifier, _events) = Notifier::new(egui::Context::default());
+        let added = Server::new(1, ServerAddress::parse("203.0.113.10:27015").unwrap(), &notifier);
+        let mut typed =
+            Server::new(2, ServerAddress::parse("203.0.113.11:27015").unwrap(), &notifier);
+        typed.draft = true;
+        assert!(!added.editable_draft());
+        assert!(typed.editable_draft());
+        let saved = OpenHlswApp::saved_servers(&[added, typed]);
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].address, "203.0.113.10:27015");
     }
 
     #[test]

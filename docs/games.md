@@ -31,6 +31,14 @@ its own query port and you do not give one, openHLSW adds it (fixed port such as
 Battlefield 2, or game port + offset such as + 19238 for ARK). You can always override it
 with `ip:gameport:queryport`.
 
+As soon as you stop typing for a moment, the address shows up in the list as a new entry in
+*italics* and openHLSW asks the server; the game list switches to **Auto detect** (a game you
+pick for this entry applies to it). Until the server answers, changing the address, port or
+game changes this entry. Once the server is recognised, the entry stays, and the next change
+makes another one. Only **Add** (or Enter) keeps an entry: entries not added are gone after
+a restart. Choosing another server drops an entry that has not been recognised yet, and an
+address already in the list makes no second entry.
+
 **New server...** (button next to **Add**, menu *Server list*, Ctrl+N) does all of this
 step by step: choose the game first (type to search, the arrow keys switch the game), then
 host, game port, query port, RCON password and options, comment and start parameters. The

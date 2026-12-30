@@ -304,8 +304,10 @@ services are gone), Metamod plugin management.
   usual port and query port are filled in. **New server...** (Ctrl+N) does the same step
   by step and says for the chosen game which ports, RCON and server log it has. The address field and the game list show the
   selected server, its address as you would type it (e.g. `185.242.112.235:17710:29900`):
-  copy it, or change it and press Enter or **Add** to add a new server; the selected one
-  stays as it is. With no server selected the field is empty. These servers have no RCON, except the Quake engine games (see
+  copy it, or change it: after a short typing pause the new address shows up in the list in
+  *italics*, the game list switches to **Auto detect**, and it can be changed until the server
+  answers; Enter or **Add** keeps it ([details](docs/games.md#1-add-a-server)). The selected
+  one stays as it is. With no server selected the field is empty. These servers have no RCON, except the Quake engine games (see
   **RCON** above); Battlefield 2 / 2142 are joined
   directly on Connect. Ports, query ports, RCON and server log of every game:
   [docs/games.md](docs/games.md) (also **? → Game servers: ports and RCON** and the **?**
