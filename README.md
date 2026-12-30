@@ -160,8 +160,10 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin White or Black
   `Timeout (4d 08h), Ø23.9`. The Players column of a full server (no free slot for a human
   player, bots do not count) is red too.
 - The last known infos of every server (name, map, players, ping, version, add-ons, limits,
-  offline state, last seen time) are kept in the config, so after a restart the list shows them
-  at once and updates them as the answers come in.
+  offline state, last seen time, flag and location) are kept in the config, so after a restart
+  the list shows them at once and updates them as the answers come in. For servers with a host
+  name the IP of the last answer is kept for the flag and location only; queries, RCON and the
+  log always use the fresh DNS answer.
 
 **Server, players and rules**
 - Server info with game icon, an icon of the server's operating system (Linux, Windows,

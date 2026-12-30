@@ -116,6 +116,10 @@ pub struct SavedServer {
     /// Last known ping in ms (shown until the server answers).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ping: Option<u32>,
+    /// IP of the last answer (servers with a host name): only for the flag and location
+    /// shown until the server answers again, never used to connect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_ip: Option<std::net::IpAddr>,
     /// Why the server was offline when the list was saved ("Timeout", "Port unreachable"),
     /// so it starts red with its last seen time.
     #[serde(default, skip_serializing_if = "Option::is_none")]

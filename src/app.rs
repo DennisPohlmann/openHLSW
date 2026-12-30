@@ -224,6 +224,9 @@ struct Server {
     console: VecDeque<ConsoleLine>,
     console_cache: usize,
     resolved: Option<SocketAddr>,
+    /// IP of the last answer, also from the config: only for the flag and location shown
+    /// before (or without) an answer, never to connect to (see [`Server::display_ip`]).
+    last_ip: Option<IpAddr>,
     /// Last answer, or when the server was added / the program started.
     last_ok: Instant,
     last_seen: Option<jiff::ZonedDateTime>,
@@ -334,6 +337,7 @@ impl Server {
             console: VecDeque::new(),
             console_cache: 1000,
             resolved: None,
+            last_ip: None,
             last_ok: Instant::now(),
             last_seen: None,
             last_connected: None,
@@ -449,6 +453,15 @@ impl Server {
         }
     }
 
+    /// IP for the flag and location: the current answer, else the IP of the address, else
+    /// the IP of the last answer (offline, not answered yet after a start).
+    fn display_ip(&self) -> Option<IpAddr> {
+        self.resolved
+            .map(|a| a.ip())
+            .or_else(|| self.address.host.parse().ok())
+            .or(self.last_ip)
+    }
+
     fn is_offline(&self) -> bool {
         matches!(self.state, QueryState::Offline(_))
     }
@@ -457,6 +470,7 @@ impl Server {
     /// until the server answers.
     fn restore_last_known(&mut self, saved: &SavedServer) {
         self.info = saved.info.clone();
+        self.last_ip = saved.last_ip;
         self.ping = saved.ping;
         if let Some(reason) = &saved.offline {
             self.state = QueryState::Offline(reason.clone());
@@ -2570,6 +2584,7 @@ impl OpenHlswApp {
                 .as_ref()
                 .map(|t| t.timestamp().display_with_offset(t.offset()).to_string()),
             ping: s.ping,
+            last_ip: s.resolved.map(|a| a.ip()).or(s.last_ip),
             offline: match &s.state {
                 QueryState::Offline(reason) => Some(reason.clone()),
                 _ => None,
@@ -2899,7 +2914,7 @@ impl OpenHlswApp {
         let mut ips: Vec<IpAddr> = self
             .servers
             .iter()
-            .filter_map(|s| s.resolved.map(|a| a.ip()))
+            .filter_map(Server::display_ip)
             .chain(
                 self.selected_index()
                     .map(|i| {
@@ -2933,11 +2948,7 @@ impl OpenHlswApp {
 
     /// Location of a server: `Some(None)` = private/LAN address.
     fn location_of(&self, s: &Server) -> Option<Option<&GeoInfo>> {
-        let ip = s.resolved?.ip();
-        if !geo::is_public(ip) {
-            return Some(None);
-        }
-        self.geo.get(&ip).map(Some)
+        location_in(&self.geo, s)
     }
 
     /// Starts the log listener: on the fixed port from the settings, otherwise on a free
@@ -3563,6 +3574,7 @@ impl OpenHlswApp {
                             let map_changed =
                                 s.info.as_ref().is_some_and(|old| old.map != info.map);
                             s.resolved = Some(addr);
+                            s.last_ip = Some(addr.ip());
                             s.last_ok = Instant::now();
                             if map_changed {
                                 s.last_rules = None; // limits / next map may have changed
@@ -4642,6 +4654,7 @@ impl OpenHlswApp {
                         s.address = address;
                         s.info = None;
                         s.resolved = None;
+                        s.last_ip = None;
                         s.challenge = None;
                         s.ping_history.clear();
                         s.state = QueryState::Unknown;
@@ -5235,6 +5248,15 @@ impl eframe::App for AppHandle {
     fn auto_save_interval(&self) -> Duration {
         lock_app(&self.0).auto_save_interval()
     }
+}
+
+/// Location of a server from the geo cache: `Some(None)` = private/LAN address.
+fn location_in<'a>(geo: &'a HashMap<IpAddr, GeoInfo>, s: &Server) -> Option<Option<&'a GeoInfo>> {
+    let ip = s.display_ip()?;
+    if !geo::is_public(ip) {
+        return Some(None);
+    }
+    geo.get(&ip).map(Some)
 }
 
 impl eframe::App for OpenHlswApp {
@@ -15406,6 +15428,92 @@ mod tests {
             });
             assert_eq!(s.is_full(), full, "{players} ({bots} bots) / {max}");
         }
+    }
+
+    #[test]
+    fn flags_and_columns_from_the_config_before_any_answer() {
+        let (notifier, _events) = Notifier::new(egui::Context::default());
+        // IPv6 documentation addresses: the IPv4 ones count as LAN. As written to disk by the last run: (a) IP online, (b) host name online, (c) host
+        // name offline.
+        let config: config::Config = serde_json::from_str(
+            r#"{"servers": [
+                {"address": "[2001:db8::10]:27015", "ping": 20,
+                 "info": {"name": "A", "map": "de_dust2", "players": 3, "max_players": 16},
+                 "rules": [{"key": "sourcemod_version", "value": "1.12"}]},
+                {"address": "play.example.com:27015", "last_ip": "2001:db8::20", "ping": 30,
+                 "info": {"name": "B", "map": "de_inferno", "players": 5, "max_players": 10}},
+                {"address": "old.example.org:27016", "last_ip": "2001:db8::30",
+                 "offline": "Timeout", "info": {"name": "C", "map": "de_nuke"}}
+            ]}"#,
+        )
+        .unwrap();
+        let raw: HashMap<String, GeoInfo> = serde_json::from_str(
+            r#"{
+                "2001:db8::10": {"country": "Germany", "country_code": "de", "city": "Berlin",
+                    "isp": "Hoster A", "org": "", "asn": ""},
+                "2001:db8::20": {"country": "France", "country_code": "fr", "city": "Paris",
+                    "isp": "Hoster B", "org": "", "asn": ""},
+                "2001:db8::30": {"country": "Austria", "country_code": "at", "city": "Wien",
+                    "isp": "", "org": "Hoster C", "asn": ""}
+            }"#,
+        )
+        .unwrap();
+        let geo: HashMap<IpAddr, GeoInfo> = raw
+            .into_iter()
+            .map(|(k, v)| (k.parse().unwrap(), v))
+            .collect();
+
+        let servers: Vec<Server> = config
+            .servers
+            .iter()
+            .enumerate()
+            .map(|(i, saved)| {
+                let address = ServerAddress::parse(&saved.address).unwrap();
+                let mut s = Server::new(i as ServerId, address, &notifier);
+                s.restore_last_known(saved);
+                s
+            })
+            .collect();
+        let shown: Vec<(String, String)> = servers
+            .iter()
+            .map(|s| {
+                let g = location_in(&geo, s).flatten().unwrap();
+                (g.country_code.clone(), g.provider().to_string())
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [("de", "Hoster A"), ("fr", "Hoster B"), ("at", "Hoster C")]
+                .map(|(c, p)| (c.to_string(), p.to_string()))
+        );
+        assert_eq!(servers[0].players_text(), "3 / 16");
+        assert_eq!(servers[0].addons_short(), "SMod v1.12");
+        assert_eq!(servers[1].ping_text(), "30");
+        assert!(servers[2].is_offline());
+
+        // The remembered IP is only for the display: nothing is resolved, the query budget,
+        // RCON and the log still go by the host name until it resolves again.
+        for s in &servers {
+            assert_eq!(s.resolved, None);
+        }
+        assert_eq!(servers[1].host_key(), "play.example.com");
+        assert_eq!(servers[2].host_key(), "old.example.org");
+
+        // An answer replaces the remembered IP (new IP behind the host name), and it is saved.
+        let mut s = Server::new(9, servers[1].address.clone(), &notifier);
+        s.restore_last_known(&config.servers[1]);
+        s.resolved = Some("[2001:db8::7]:27015".parse().unwrap());
+        s.last_ip = s.resolved.map(|a| a.ip());
+        assert!(location_in(&geo, &s).is_none()); // new IP: not in the cache yet
+        assert_eq!(
+            OpenHlswApp::saved_server(&s).last_ip,
+            Some("2001:db8::7".parse().unwrap())
+        );
+        // A config without the field still loads; a server not seen yet keeps nothing.
+        assert_eq!(
+            OpenHlswApp::saved_server(&Server::new(10, s.address.clone(), &notifier)).last_ip,
+            None
+        );
     }
 
     #[test]
