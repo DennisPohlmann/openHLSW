@@ -12511,28 +12511,24 @@ const NEW_SERVER_SIZE: [f32; 2] = [600.0, 780.0];
 
 /// The "New server" wizard: the game with what it needs, then every setting of the server.
 fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
-    ui.set_width(FORM_LABEL + FORM_FIELD + 110.0);
+    let p = if ui.visuals().dark_mode { Theme::Dark } else { Theme::Light }.palette();
     let weak = ui.visuals().weak_text_color();
-    let heading = |ui: &mut Ui, text: &str| {
-        ui.add_space(10.0);
-        ui.label(RichText::new(text).strong().size(15.0));
-        ui.separator();
-    };
+    // Inner width of the group boxes: label, field and the "required" mark.
+    let width = FORM_LABEL + FORM_FIELD + 60.0;
     // Explanation under a field, lined up with the fields.
     let note = |ui: &mut Ui, text: &str| {
         ui.horizontal_top(|ui| {
             ui.allocate_exact_size(egui::vec2(FORM_LABEL - 2.0, 1.0), Sense::hover());
             ui.vertical(|ui| {
-                ui.set_max_width(FORM_FIELD + 100.0);
-                ui.add(Label::new(RichText::new(text).color(weak)).wrap());
+                ui.set_max_width(FORM_FIELD + 50.0);
+                ui.add(Label::new(RichText::new(text).color(weak).small()).wrap());
             });
         });
-        ui.add_space(4.0);
     };
     // Label, the field (`add`), and whether it must be filled in.
     let row = |ui: &mut Ui, label: &str, required: Option<bool>, add: &mut dyn FnMut(&mut Ui)| {
         ui.horizontal(|ui| {
-            ui.set_min_height(26.0);
+            ui.set_min_height(22.0);
             let width = ui.label(label).rect.width() + ui.spacing().item_spacing.x;
             ui.add_space((FORM_LABEL - width).max(0.0));
             add(ui);
@@ -12548,123 +12544,123 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
             TextEdit::singleline(text)
                 .align(egui::Align2::LEFT_CENTER)
                 .hint_text(hint)
-                .margin(egui::vec2(6.0, 4.0))
                 .desired_width(FORM_FIELD),
         )
         .with_edit_menu();
     };
 
-    heading(ui, tr!("1. Game"));
-    row(ui, tr!("Game:"), Some(true), &mut |ui| game_picker(ui, d, icons));
-    note(
-        ui,
-        tr!("The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game."),
-    );
-    ui.add_space(4.0);
-    game_facts(ui, d.game);
-
-    heading(ui, tr!("2. Address"));
-    row(ui, tr!("Host or IP:"), Some(true), &mut |ui| {
-        field(ui, &mut d.host, "203.0.113.10")
+    group_box(ui, &p, tr!("1. Game"), width, |ui| {
+        row(ui, tr!("Game:"), Some(true), &mut |ui| game_picker(ui, d, icons));
+        note(
+            ui,
+            tr!("The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game."),
+        );
+        ui.add_space(4.0);
+        game_facts(ui, d.game);
     });
-    note(ui, tr!("Host name or IP address of the server, e.g. 203.0.113.10 or play.example.org."));
-    let default_port = d
-        .game
-        .map(|g| g.default_port)
-        .filter(|&p| p > 0)
-        .unwrap_or(openhlsw::address::DEFAULT_PORT);
-    row(ui, tr!("Game port:"), Some(false), &mut |ui| {
-        field(ui, &mut d.port, &default_port.to_string())
-    });
-    note(
-        ui,
-        &tr!("The port players connect to. Empty = {port}, the game's usual port.", port = default_port),
-    );
-    let port = d.port.trim().parse().unwrap_or(default_port);
-    let query = d.game.and_then(|g| g.query_port(port));
-    // Only games that may answer on a port of their own.
-    if d.game.is_none() || query.is_some() || d.needs_query_port() {
-        let required = d.needs_query_port();
-        let hint = query.map_or(String::new(), |p| p.to_string());
-        row(ui, tr!("Query port:"), Some(required), &mut |ui| {
-            field(ui, &mut d.query_port, &hint)
+    group_box(ui, &p, tr!("2. Address"), width, |ui| {
+        row(ui, tr!("Host or IP:"), Some(true), &mut |ui| {
+            field(ui, &mut d.host, "203.0.113.10")
         });
-        let text = match (d.game, query) {
-            (None, _) => tr!("Only for servers that answer on a port of their own (GameSpy 2/3, e.g. Battlefield 2). Such servers have no RCON in openHLSW.").to_string(),
-            (Some(_), Some(p)) => tr!("The port the server answers queries on. Empty = {port}, the game's usual query port.", port = p),
-            (Some(_), None) => tr!("This game has no usual query port: enter the one from the server's configuration.").to_string(),
-        };
-        note(ui, &text);
-    }
-
-    heading(ui, tr!("3. RCON (remote console)"));
-    if d.rcon() {
-        let quake = rcon_support(d.game) == RconSupport::Quake;
-        let hide = d.hide_password;
-        row(ui, tr!("Rcon password:"), Some(false), &mut |ui| {
-            password_field(ui, &mut d.rcon_password, hide, FORM_FIELD).with_edit_menu();
+        note(ui, tr!("Host name or IP address of the server, e.g. 203.0.113.10 or play.example.org."));
+        let default_port = d
+            .game
+            .map(|g| g.default_port)
+            .filter(|&p| p > 0)
+            .unwrap_or(openhlsw::address::DEFAULT_PORT);
+        row(ui, tr!("Game port:"), Some(false), &mut |ui| {
+            field(ui, &mut d.port, &default_port.to_string())
         });
         note(
             ui,
-            if quake {
-                tr!(
-                    "The rconpassword from the server's configuration (server.cfg: set rconpassword \"…\"; Call of Duty, Quake 2 and QuakeWorld: rcon_password). With it you send commands in the Console and Chat tabs. openHLSW only logs in when you click Test in Rcon Config."
-                )
-            } else {
-                tr!(
-                    "The rcon_password from the server's configuration (server.cfg). With it you send commands, kick and ban players and see the server log. openHLSW only logs in when you click Test in Rcon Config: servers ban addresses after a few failed logins."
-                )
-            },
+            &tr!("The port players connect to. Empty = {port}, the game's usual port.", port = default_port),
         );
-        if rcon_support(d.game) == RconSupport::Maybe {
-            note(ui, tr!("This game answers like a Source server: openHLSW tries Source RCON on the game port. Whether that works depends on the game's server."));
+        let port = d.port.trim().parse().unwrap_or(default_port);
+        let query = d.game.and_then(|g| g.query_port(port));
+        // Only games that may answer on a port of their own.
+        if d.game.is_none() || query.is_some() || d.needs_query_port() {
+            let required = d.needs_query_port();
+            let hint = query.map_or(String::new(), |p| p.to_string());
+            row(ui, tr!("Query port:"), Some(required), &mut |ui| {
+                field(ui, &mut d.query_port, &hint)
+            });
+            let text = match (d.game, query) {
+                (None, _) => tr!("Only for servers that answer on a port of their own (GameSpy 2/3, e.g. Battlefield 2). Such servers have no RCON in openHLSW.").to_string(),
+                (Some(_), Some(p)) => tr!("The port the server answers queries on. Empty = {port}, the game's usual query port.", port = p),
+                (Some(_), None) => tr!("This game has no usual query port: enter the one from the server's configuration.").to_string(),
+            };
+            note(ui, &text);
         }
-        ui.horizontal(|ui| {
-            ui.add_space(FORM_LABEL + ui.spacing().item_spacing.x);
-            ui.vertical(|ui| {
-                ui.checkbox(&mut d.save_password, tr!("Save Rcon password"))
-                    .on_hover_text(tr!("Stored in plain text in openHLSW's config file"));
-                ui.checkbox(&mut d.hide_password, tr!("Hide"));
-                ui.checkbox(&mut d.auto_update_status, tr!("Auto Update Status"))
-                    .on_hover_text(tr!("Regularly sends `status` (Steam IDs, IPs, ping) and sets up the server log (logaddress_add) for the Console and Chat tabs"));
-                ui.horizontal(|ui| {
-                    ui.add_space(22.0);
-                    ui.label(tr!("Interval:"));
-                    ui.add_enabled(
-                        d.auto_update_status,
-                        DragValue::new(&mut d.status_interval)
-                            .range(STATUS_INTERVAL_RANGE)
-                            .suffix(" s"),
-                    );
+    });
+    group_box(ui, &p, tr!("3. RCON (remote console)"), width, |ui| {
+        if d.rcon() {
+            let quake = rcon_support(d.game) == RconSupport::Quake;
+            let hide = d.hide_password;
+            row(ui, tr!("Rcon password:"), Some(false), &mut |ui| {
+                password_field(ui, &mut d.rcon_password, hide, FORM_FIELD).with_edit_menu();
+            });
+            note(
+                ui,
+                if quake {
+                    tr!(
+                        "The rconpassword from the server's configuration (server.cfg: set rconpassword \"…\"; Call of Duty, Quake 2 and QuakeWorld: rcon_password). With it you send commands in the Console and Chat tabs. openHLSW only logs in when you click Test in Rcon Config."
+                    )
+                } else {
+                    tr!(
+                        "The rcon_password from the server's configuration (server.cfg). With it you send commands, kick and ban players and see the server log. openHLSW only logs in when you click Test in Rcon Config: servers ban addresses after a few failed logins."
+                    )
+                },
+            );
+            if rcon_support(d.game) == RconSupport::Maybe {
+                note(ui, tr!("This game answers like a Source server: openHLSW tries Source RCON on the game port. Whether that works depends on the game's server."));
+            }
+            ui.horizontal(|ui| {
+                ui.add_space(FORM_LABEL + ui.spacing().item_spacing.x);
+                ui.vertical(|ui| {
+                    ui.checkbox(&mut d.save_password, tr!("Save Rcon password"))
+                        .on_hover_text(tr!("Stored in plain text in openHLSW's config file"));
+                    ui.checkbox(&mut d.hide_password, tr!("Hide"));
+                    ui.checkbox(&mut d.auto_update_status, tr!("Auto Update Status"))
+                        .on_hover_text(tr!("Regularly sends `status` (Steam IDs, IPs, ping) and sets up the server log (logaddress_add) for the Console and Chat tabs"));
+                    ui.horizontal(|ui| {
+                        ui.add_space(22.0);
+                        ui.label(tr!("Interval:"));
+                        ui.add_enabled(
+                            d.auto_update_status,
+                            DragValue::new(&mut d.status_interval)
+                                .range(STATUS_INTERVAL_RANGE)
+                                .suffix(" s"),
+                        );
+                    });
                 });
             });
-        });
-        let log = if quake {
-            tr!(
-                "This game writes its server log only to a file on the server (g_log), so Get Log, Ban List and Change Level are not available; the Console and Chat tabs are."
-            )
-        } else if d.game.is_some_and(|g| g.key == "CS2") {
-            tr!("Server log (Console and Chat tabs): Counter-Strike 2 sends it over HTTP to openHLSW. Set a fixed port under Settings → Connections and allow it for UDP and TCP in your firewall.")
+            let log = if quake {
+                tr!(
+                    "This game writes its server log only to a file on the server (g_log), so Get Log, Ban List and Change Level are not available; the Console and Chat tabs are."
+                )
+            } else if d.game.is_some_and(|g| g.key == "CS2") {
+                tr!("Server log (Console and Chat tabs): Counter-Strike 2 sends it over HTTP to openHLSW. Set a fixed port under Settings → Connections and allow it for UDP and TCP in your firewall.")
+            } else {
+                tr!("Server log (Console and Chat tabs): the server sends it over UDP to openHLSW. Set a fixed port under Settings → Connections and allow it in your firewall.")
+            };
+            note(ui, log);
         } else {
-            tr!("Server log (Console and Chat tabs): the server sends it over UDP to openHLSW. Set a fixed port under Settings → Connections and allow it in your firewall.")
-        };
-        note(ui, log);
-    } else {
-        let text = if rcon_support(d.game) == RconSupport::OwnQueryPort || !d.query_port.trim().is_empty() {
-            tr!("Servers with a query port of their own have no RCON in openHLSW.")
-        } else {
-            tr!("RCON is not supported for this game")
-        };
-        note(ui, text);
-    }
-
-    heading(ui, tr!("4. More"));
-    row(ui, tr!("Comment:"), Some(false), &mut |ui| field(ui, &mut d.comment, ""));
-    note(ui, tr!("Your own note for this server."));
-    row(ui, tr!("Additional parameters:"), Some(false), &mut |ui| {
-        field(ui, &mut d.params, tr!("start parameters of the game"))
+            let text = if rcon_support(d.game) == RconSupport::OwnQueryPort || !d.query_port.trim().is_empty() {
+                tr!("Servers with a query port of their own have no RCON in openHLSW.")
+            } else {
+                tr!("RCON is not supported for this game")
+            };
+            note(ui, text);
+        }
     });
-    note(ui, tr!("Extra start parameters of the game when you connect from openHLSW."));
+    group_box(ui, &p, tr!("4. More"), width, |ui| {
+        row(ui, tr!("Comment:"), Some(false), &mut |ui| field(ui, &mut d.comment, ""));
+        note(ui, tr!("Your own note for this server."));
+        row(ui, tr!("Additional parameters:"), Some(false), &mut |ui| {
+            field(ui, &mut d.params, tr!("start parameters of the game"))
+        });
+        note(ui, tr!("Extra start parameters of the game when you connect from openHLSW."));
+    });
 }
 
 /// The games that match the search text (name, any part), "Auto detect" first.
@@ -12701,7 +12697,7 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
         egui::Atom::grow(),
         egui::Atom::custom(egui::IdSalt::new("picker_arrow"), egui::vec2(10.0, 10.0)),
     ))
-    .min_size(egui::vec2(FORM_FIELD, 26.0))
+    .min_size(egui::vec2(FORM_FIELD, 22.0))
     .atom_ui(ui);
     // The down arrow of a dropdown (the system fonts may lack the glyph).
     if let Some(r) = button.rect(egui::IdSalt::new("picker_arrow")) {
@@ -12738,7 +12734,6 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
             let search = ui.add(
                 TextEdit::singleline(&mut d.search)
                     .hint_text(tr!("Search game..."))
-                    .margin(egui::vec2(6.0, 4.0))
                     .desired_width(f32::INFINITY),
             );
             // Typing always goes into the search field.
@@ -12812,7 +12807,7 @@ fn game_facts(ui: &mut Ui, game: AddGame) {
     let weak = ui.visuals().weak_text_color();
     Frame::group(ui.style())
         .fill(ui.visuals().faint_bg_color)
-        .inner_margin(Margin::same(10))
+        .inner_margin(Margin::same(6))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let Some(g) = game else {
@@ -12855,7 +12850,7 @@ fn game_facts(ui: &mut Ui, game: AddGame) {
             };
             egui::Grid::new("game_facts")
                 .num_columns(2)
-                .spacing([16.0, 4.0])
+                .spacing([16.0, 1.0])
                 .show(ui, |ui| {
                     for (label, value) in [
                         (tr!("Server query:"), g.protocol.name().to_string()),
@@ -12870,7 +12865,7 @@ fn game_facts(ui: &mut Ui, game: AddGame) {
                         ui.end_row();
                     }
                 });
-            ui.add_space(4.0);
+            ui.add_space(2.0);
             ui.label(
                 RichText::new(tr!(
                     "The game server must allow {transport} on these ports in its firewall.",
