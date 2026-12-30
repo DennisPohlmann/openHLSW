@@ -231,13 +231,7 @@ fn draw_servers(f: &mut Frame, app: &mut App, area: Rect) {
         .map(|s| {
             let (p, m) = s.counts();
             let info = s.info.as_ref();
-            let players_style = if m > 0 && p >= m {
-                Style::new().fg(Color::Red)
-            } else if p > 0 {
-                Style::new().fg(Color::Green)
-            } else {
-                Style::new()
-            };
+            let players_style = players_style(p, m);
             let ping = match (s.ping_ms, s.ping_avg()) {
                 (Some(p), Some(a)) => format!("{p}, Ø{a:.1}"),
                 _ => String::new(),
@@ -262,11 +256,7 @@ fn draw_servers(f: &mut Frame, app: &mut App, area: Rect) {
                     "Ping" => Cell::from(ping.clone()),
                     "Version" => Cell::from(info.map_or(String::new(), |i| i.version.clone())),
                     "AddOn" => Cell::from(s.addons()),
-                    "Anti Cheat" => Cell::from(if info.is_some_and(|i| i.vac) {
-                        "VAC"
-                    } else {
-                        ""
-                    }),
+                    "Anti Cheat" => Cell::from(s.anticheat(false)),
                     "Comment" => Cell::from(s.comment.clone()).fg(Color::Gray),
                     _ => Cell::from(""),
                 });
@@ -411,7 +401,7 @@ fn draw_details(f: &mut Frame, app: &App, area: Rect) {
             "Players",
             Line::styled(
                 format!("{} / {}", i.players, i.max_players),
-                Style::new().fg(Color::Green),
+                players_style(i.players, i.max_players),
             ),
         ));
         if i.bots > 0 {
@@ -436,10 +426,7 @@ fn draw_details(f: &mut Frame, app: &App, area: Rect) {
         if !addons.is_empty() {
             rows.push(("AddOns", plain(addons)));
         }
-        rows.push((
-            "Anti-Cheat",
-            plain(if i.vac { "Valve Anti-Cheat" } else { "None" }.into()),
-        ));
+        rows.push(("Anti-Cheat", plain(s.anticheat(true))));
         rows.push((
             "Password",
             plain(if i.passworded { "Yes" } else { "No" }.into()),
@@ -1402,6 +1389,17 @@ fn draw_about(f: &mut Frame, area: Rect) {
     );
 }
 
+/// Players in red when the server is full, green with players: the same in list and details.
+fn players_style(players: u32, max: u32) -> Style {
+    if max > 0 && players >= max {
+        Style::new().fg(Color::Red)
+    } else if players > 0 {
+        Style::new().fg(Color::Green)
+    } else {
+        Style::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1411,3 +1409,4 @@ mod tests {
         assert_eq!(super::flag("d1"), "");
     }
 }
+

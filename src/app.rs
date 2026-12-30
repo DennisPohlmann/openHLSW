@@ -109,7 +109,7 @@ impl HostBudget {
 }
 
 /// Rules saved with a server for the server list columns (see `addon_list`, `addons_short`,
-/// `addons_compact`, `ranking`, `anticheat`, `limits`, `game_short`) and the query limit.
+/// `ranking`, `anticheat`, `limits`, `game_short`) and the query limit.
 const LIST_RULES: [&str; 31] = [
     "metamod_version",
     "sourcemod_version",
@@ -658,34 +658,6 @@ impl Server {
             .join(", ")
     }
 
-    /// "MM:S 1.12.0, SM 1.13.0.7427, HLX:CE 1.7.0" for the info panel.
-    fn addons_compact(&self) -> String {
-        if self.is_gamespy() {
-            return self.addons_short();
-        }
-        if self.is_goldsrc() {
-            return self
-                .addon_list()
-                .into_iter()
-                .map(|(s, _)| s)
-                .collect::<Vec<_>>()
-                .join(", ");
-        }
-        const KNOWN: [(&str, &str); 6] = [
-            ("metamod_version", "MM:S"),
-            ("sourcemod_version", "SM"),
-            ("stripper_version", "Stripper"),
-            ("hlxce_version", "HLX:CE"),
-            ("mani_admin_plugin_version", "Mani"),
-            ("eventscripts_ver", "ES"),
-        ];
-        KNOWN
-            .iter()
-            .filter_map(|(key, name)| self.rule(key).map(|v| format!("{name} {v}")))
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
-
     fn ranking(&self) -> (String, String) {
         if let Some(v) = self.rule("hlxce_version") {
             return (format!("HLX:CE v{v}"), format!("HLstatsX:CE v{v}"));
@@ -697,38 +669,20 @@ impl Server {
         }
     }
 
-    /// "VAC", plus server side anti-cheat plugins found in the rules (HLGuard, sXe, ...).
-    fn anticheat(&self) -> String {
+    /// "VAC", PunkBuster, plus server side anti-cheat plugins found in the rules (HLGuard,
+    /// sXe, ...); `long` spells VAC out for the details ("Valve Anti-Cheat").
+    fn anticheat(&self, long: bool) -> String {
         let Some(i) = &self.info else {
             return String::new();
         };
-        if i.gamespy {
-            // Battlefield 2 / 2142: PunkBuster.
-            return match self.rule("bf2_anticheat").or(self.rule("bf2142_anticheat")) {
-                Some("1") => "PunkBuster".into(),
-                Some(_) => tr!("None").into(),
-                None => String::new(),
-            };
-        }
-        const PLUGINS: [(&str, &str); 4] = [
-            ("hlg_version", "HLGuard"),
-            ("__sxei", "sXe Injected"),
-            ("sxei_version", "sXe Injected"),
-            ("smac_version", "SMAC"),
-        ];
-        let mut list: Vec<&str> = Vec::new();
-        if i.vac {
-            list.push("VAC");
-        }
-        for (key, name) in PLUGINS {
-            if self.rule(key).is_some() && !list.contains(&name) {
-                list.push(name);
-            }
-        }
-        if list.is_empty() {
-            tr!("None").into()
-        } else {
-            list.join(", ")
+        match openhlsw::anticheat_tools(i.vac, i.gamespy, |k| self.rule(k)) {
+            None => String::new(),
+            Some(list) if list.is_empty() => tr!("None").into(),
+            Some(list) => list
+                .into_iter()
+                .map(|t| if long && t == "VAC" { tr!("Valve Anti-Cheat") } else { t })
+                .collect::<Vec<_>>()
+                .join(", "),
         }
     }
 
@@ -9598,7 +9552,7 @@ fn server_table(
                             Col::Version => (s.version_text(), 0.0),
                             Col::Location => (opts.locations[idx].1.clone(), 0.0),
                             Col::AddOn => (s.addons_short(), 0.0),
-                            Col::AntiCheat => (s.anticheat(), 0.0),
+                            Col::AntiCheat => (s.anticheat(false), 0.0),
                             Col::Ranking => (s.ranking().0, 0.0),
                             Col::Limits => (s.limits(), 0.0),
                             Col::Comment => (s.comment.clone(), 0.0),
@@ -9776,7 +9730,7 @@ fn server_table(
                             cell(&mut row, s.addons_short(), red, bg, sel);
                         }
                         Col::AntiCheat => {
-                            cell(&mut row, s.anticheat(), red, bg, sel);
+                            cell(&mut row, s.anticheat(false), red, bg, sel);
                         }
                         Col::Ranking => {
                             cell(&mut row, s.ranking().0, red, bg, sel);
@@ -10007,7 +9961,7 @@ fn sorted_servers(
             Col::Version => natural_cmp(text(xi.map(|i| &i.version)), text(yi.map(|i| &i.version))),
             Col::Location => natural_cmp(&locations[a].1, &locations[b].1),
             Col::AddOn => natural_cmp(&x.addons_short(), &y.addons_short()),
-            Col::AntiCheat => natural_cmp(&x.anticheat(), &y.anticheat()),
+            Col::AntiCheat => natural_cmp(&x.anticheat(false), &y.anticheat(false)),
             Col::Ranking => natural_cmp(&x.ranking().0, &y.ranking().0),
             Col::Limits => natural_cmp(&x.limits(), &y.limits()),
             Col::Comment => natural_cmp(&x.comment, &y.comment),
@@ -10176,7 +10130,9 @@ fn info_panel(
                                         .collect::<Vec<_>>();
                                     openhlsw::with_detail(g.name, &details)
                                 } else if i.gamespy {
-                                    openhlsw::with_detail(&i.game, &[&i.folder])
+                                    // The game type too, as the list shows it ("BF2 (gpm_cq)").
+                                    let gametype = s.rule("gametype").unwrap_or_default();
+                                    openhlsw::with_detail(&i.game, &[&i.folder, gametype])
                                 } else {
                                     let app_id = format!("AppID {}", i.real_app_id());
                                     openhlsw::with_detail(&i.game, &[&i.folder, &app_id])
@@ -10198,7 +10154,7 @@ fn info_panel(
                                 if i.bots > 0 {
                                     players += &tr!(" ({bots} bots)", bots = i.bots);
                                 }
-                                let pc = if s.humans() > 0 { p.green } else { p.text };
+                                let pc = if s.is_full() { p.red } else if s.humans() > 0 { p.green } else { p.text };
                                 row(ui, &mut copy, tr!("Players"), RichText::new(players).color(pc));
                                 let next = s
                                     .rule("sm_nextmap")
@@ -10244,16 +10200,12 @@ fn info_panel(
                                 });
                                 ui.end_row();
                                 row(ui, &mut copy, tr!("Version"), text(i.version.clone()));
-                                row(ui, &mut copy, tr!("AddOns"), text(s.addons_compact()));
-                                row(
-                                    ui, &mut copy,
-                                    tr!("Anti-Cheat"),
-                                    text(if i.vac {
-                                        tr!("Valve Anti-Cheat").into()
-                                    } else {
-                                        tr!("None").into()
-                                    }),
-                                );
+                                row(ui, &mut copy, tr!("AddOns"), text(s.addons_short()));
+                                let ranking = s.ranking().1;
+                                if !ranking.is_empty() {
+                                    row(ui, &mut copy, tr!("Ranking"), text(ranking));
+                                }
+                                row(ui, &mut copy, tr!("Anti-Cheat"), text(s.anticheat(true)));
                                 row(
                                     ui, &mut copy,
                                     tr!("Password"),

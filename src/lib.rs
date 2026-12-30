@@ -44,6 +44,38 @@ pub fn with_detail(name: &str, details: &[&str]) -> String {
     }
 }
 
+/// Anti-cheat tools a server announces, the same for the server list and the details
+/// (GUI and TUI): "VAC", PunkBuster on Battlefield 2 / 2142, and server side plugins found
+/// in the rules (HLGuard, sXe, SMAC). `None` while a GameSpy server has not sent its rules;
+/// empty when there is none.
+pub fn anticheat_tools<'a>(
+    vac: bool,
+    gamespy: bool,
+    rule: impl Fn(&str) -> Option<&'a str>,
+) -> Option<Vec<&'static str>> {
+    if gamespy {
+        return rule("bf2_anticheat")
+            .or_else(|| rule("bf2142_anticheat"))
+            .map(|v| if v == "1" { vec!["PunkBuster"] } else { Vec::new() });
+    }
+    const PLUGINS: [(&str, &str); 4] = [
+        ("hlg_version", "HLGuard"),
+        ("__sxei", "sXe Injected"),
+        ("sxei_version", "sXe Injected"),
+        ("smac_version", "SMAC"),
+    ];
+    let mut list = Vec::new();
+    if vac {
+        list.push("VAC");
+    }
+    for (key, name) in PLUGINS {
+        if rule(key).is_some() && !list.contains(&name) {
+            list.push(name);
+        }
+    }
+    Some(list)
+}
+
 /// Writes `data` to `path` readable only by the owner on Unix (mode 0600, also when the
 /// file already exists): for files that hold RCON passwords.
 pub fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
@@ -63,7 +95,7 @@ pub fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()>
 
 #[cfg(test)]
 mod tests {
-    use super::with_detail;
+    use super::{anticheat_tools, with_detail};
 
     #[test]
     fn with_detail_drops_empty_parentheses() {
@@ -77,5 +109,18 @@ mod tests {
             with_detail("UT2004", &["Unreal 2", " xDeathMatch "]),
             "UT2004 (Unreal 2, xDeathMatch)"
         );
+    }
+
+    #[test]
+    fn anticheat_tools_cover_vac_plugins_and_punkbuster() {
+        let rules = |list: &'static [(&'static str, &'static str)]| {
+            move |k: &str| list.iter().find(|(key, _)| *key == k).map(|(_, v)| *v)
+        };
+        // The Battlefield 2 server from the bug: PunkBuster, not "None".
+        assert_eq!(anticheat_tools(false, true, rules(&[("bf2_anticheat", "1")])), Some(vec!["PunkBuster"]));
+        assert_eq!(anticheat_tools(false, true, rules(&[("bf2_anticheat", "0")])), Some(vec![]));
+        assert_eq!(anticheat_tools(false, true, rules(&[])), None);
+        assert_eq!(anticheat_tools(true, false, rules(&[("smac_version", "0.8")])), Some(vec!["VAC", "SMAC"]));
+        assert_eq!(anticheat_tools(false, false, rules(&[("__sxei", "1"), ("sxei_version", "2")])), Some(vec!["sXe Injected"]));
     }
 }

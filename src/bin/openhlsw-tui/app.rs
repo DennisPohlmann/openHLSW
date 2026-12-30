@@ -277,6 +277,23 @@ impl Server {
         out.join(", ")
     }
 
+    /// The GUI's Anti Cheat column ("VAC, SMAC", "PunkBuster", "None"); `long` spells VAC
+    /// out for the details.
+    pub fn anticheat(&self, long: bool) -> String {
+        let Some(i) = &self.info else {
+            return String::new();
+        };
+        match openhlsw::anticheat_tools(i.vac, i.gamespy, |k| self.rule(k)) {
+            None => String::new(),
+            Some(list) if list.is_empty() => "None".into(),
+            Some(list) => list
+                .into_iter()
+                .map(|t| if long && t == "VAC" { "Valve Anti-Cheat" } else { t })
+                .collect::<Vec<_>>()
+                .join(", "),
+        }
+    }
+
     fn matches(&self, needle: &str) -> bool {
         let n = needle.to_lowercase();
         [
