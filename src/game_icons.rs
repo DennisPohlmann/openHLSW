@@ -170,6 +170,7 @@ pub fn icon_for_gamespy(folder: &str, version: u8) -> &'static str {
         "arma2" | "arma2pc" => "ARMA2",
         "crysis" => "Crysis",
         "crysiswars" => "CrysisWars",
+        "minecraft" => "Minecraft",
         _ => match version {
             1 => "GS1",
             3 => "GS3",
@@ -222,5 +223,6 @@ mod tests {
         assert_eq!(icon_for_gamespy("halor", 2), "GS2");
         assert_eq!(icon_for_gamespy("swat4", 3), "GS3");
         assert_eq!(icon_for_gamespy("x", 0), "GS2");
+        assert_eq!(icon_for_gamespy("minecraft", 3), "Minecraft");
     }
 }

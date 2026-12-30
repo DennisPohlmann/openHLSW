@@ -388,7 +388,11 @@ pub fn info_from_rules(rules: &[Rule]) -> ServerInfo {
             .unwrap_or_default()
     };
     let num = |k: &str| get(k).trim().parse::<u32>().unwrap_or(0);
-    let gamename = get("gamename");
+    // Minecraft's query (enable-query) sends no gamename, only game_id "MINECRAFT".
+    let gamename = match get("gamename") {
+        g if g.is_empty() && get("game_id").eq_ignore_ascii_case("minecraft") => "minecraft".into(),
+        g => g,
+    };
     let variant = get("gamevariant");
     let game = match gamename.to_ascii_lowercase().as_str() {
         "dh2005" | "deerhunter2005" | "deerhunt2005" => "Deer Hunter 2005".to_string(),
@@ -399,6 +403,7 @@ pub fn info_from_rules(rules: &[Rule]) -> ServerInfo {
         "arma2" | "arma2pc" => "ARMA 2".to_string(),
         "crysis" => "Crysis".to_string(),
         "crysiswars" => "Crysis Wars".to_string(),
+        "minecraft" => "Minecraft".to_string(),
         "" => "GameSpy 2".to_string(),
         _ => {
             if variant.is_empty() {
@@ -504,6 +509,10 @@ pub fn query_info(
     let (reply, meta) = query(addr, timeout, false)?;
     let mut info = info_from_rules(&reply.rules);
     info.gamespy_version = if reply.gs3 { 3 } else { 2 };
+    // The name of servers without a gamename shows the protocol, like their icon.
+    if reply.gs3 && info.game == "GameSpy 2" {
+        info.game = "GameSpy 3".into();
+    }
     // Battlefield 2 counts only humans in numplayers; bots are flagged per player.
     let bots = reply.players.iter().filter(|p| p.bot).count();
     if bots > 0 {
@@ -557,6 +566,15 @@ pub fn query_players(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn minecraft_query_is_minecraft() {
+        let rules = parse_rules(b"hostname\0StealCraft\0gametype\0SMP\0game_id\0MINECRAFT\0\0");
+        let i = info_from_rules(&rules);
+        assert_eq!((i.game.as_str(), i.folder.as_str()), ("Minecraft", "minecraft"));
+        let other = info_from_rules(&parse_rules(b"hostname\0X\0\0"));
+        assert_eq!(other.game, "GameSpy 2");
+    }
 
     #[test]
     fn parses_info_and_players() {
