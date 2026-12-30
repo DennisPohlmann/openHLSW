@@ -100,7 +100,6 @@ impl From<a2s::QueryError> for QueryFailure {
     }
 }
 
-
 /// Who asked for an RCON command, so the answer lands in the right tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RconTag {

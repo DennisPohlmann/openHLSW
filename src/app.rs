@@ -33,7 +33,9 @@ use openhlsw::rcon_text::{
     BanEntry, StatusPlayer, map_matches, parse_ban_list, parse_map_list, parse_status_players,
     players_from_status, stock_maps,
 };
-use openhlsw::serverlog::{ChatLine, LogListener, mask_rcon_password, parse_chat_line, parse_log_stamp};
+use openhlsw::serverlog::{
+    ChatLine, LogListener, mask_rcon_password, parse_chat_line, parse_log_stamp,
+};
 use openhlsw::steamid::SteamId;
 
 use crate::config::{self, Config, SavedList, SavedServer};
@@ -41,9 +43,7 @@ use crate::discover;
 use crate::firewall;
 use crate::flags::Flags;
 use crate::game_icons::{self, GameIcons};
-use crate::typeahead::TypeAhead;
 use crate::games;
-use openhlsw::query::Protocol;
 use crate::geo::{self, GeoInfo};
 use crate::iddb::{self, IdDb, IdEntry, IdKind};
 use crate::native_window::NativeWindow;
@@ -52,10 +52,12 @@ use crate::settings::{
     DialogResult, OnConnect, Settings, SettingsDialog, SettingsTab, SoundEvent, StartupSelection,
 };
 use crate::theme::{self, Palette, RowsContextMenu, Theme, menu_text};
+use crate::typeahead::TypeAhead;
 use crate::worker::{
     self, Event, Notifier, PortMapper, PortMapping, QueryKind, RconEvent, RconHandle, RconRequest,
     RconStatus, RconTag, ServerId,
 };
+use openhlsw::query::Protocol;
 
 /// Seconds between two automatic `status` commands (Auto Update Status), per server.
 const STATUS_INTERVAL_DEFAULT: u32 = 30;
@@ -110,7 +112,7 @@ impl HostBudget {
 
 /// Rules saved with a server for the server list columns (see `addon_list`, `addons_short`,
 /// `ranking`, `anticheat`, `limits`, `game_short`) and the query limit.
-const LIST_RULES: [&str; 31] = [
+const LIST_RULES: [&str; 32] = [
     "metamod_version",
     "sourcemod_version",
     "stripper_version",
@@ -123,6 +125,7 @@ const LIST_RULES: [&str; 31] = [
     "adminmod_version",
     "dproto_version",
     "hlxce_version",
+    "gamewe_plugin_version",
     "bf2_voip",
     "bf2142_voip",
     "bf2_anticheat",
@@ -658,9 +661,20 @@ impl Server {
             .join(", ")
     }
 
+    /// Ranking plugins found in the rules (HLstatsX:CE, gameWE); a server with both lists both.
     fn ranking(&self) -> (String, String) {
+        let mut short = Vec::new();
+        let mut long = Vec::new();
         if let Some(v) = self.rule("hlxce_version") {
-            return (format!("HLX:CE v{v}"), format!("HLstatsX:CE v{v}"));
+            short.push(format!("HLX:CE v{v}"));
+            long.push(format!("HLstatsX:CE v{v}"));
+        }
+        if let Some(v) = self.rule("gamewe_plugin_version") {
+            short.push(format!("gameWE v{v}"));
+            long.push(format!("gameWE v{v}"));
+        }
+        if !short.is_empty() {
+            return (short.join(", "), long.join(", "));
         }
         if !self.has_rules() || self.is_gamespy() {
             (String::new(), String::new())
@@ -680,7 +694,13 @@ impl Server {
             Some(list) if list.is_empty() => tr!("None").into(),
             Some(list) => list
                 .into_iter()
-                .map(|t| if long && t == "VAC" { tr!("Valve Anti-Cheat") } else { t })
+                .map(|t| {
+                    if long && t == "VAC" {
+                        tr!("Valve Anti-Cheat")
+                    } else {
+                        t
+                    }
+                })
                 .collect::<Vec<_>>()
                 .join(", "),
         }
@@ -1268,11 +1288,11 @@ fn game_ports_text(g: &games::Game) -> String {
 /// Whether the address input names a port (`host:port`, `[v6]:port`, `host:port:query`).
 fn has_port(input: &str) -> bool {
     let s = input.trim().trim_end_matches('/');
-    let s = s
-        .strip_prefix("steam://connect/")
-        .unwrap_or(s);
+    let s = s.strip_prefix("steam://connect/").unwrap_or(s);
     if let Some(rest) = s.strip_prefix('[') {
-        return rest.split_once(']').is_some_and(|(_, t)| t.starts_with(':'));
+        return rest
+            .split_once(']')
+            .is_some_and(|(_, t)| t.starts_with(':'));
     }
     matches!(s.matches(':').count(), 1 | 2)
 }
@@ -1284,7 +1304,11 @@ fn add_game_of(info: &ServerInfo) -> AddGame {
     let (protocol, icons) = if info.gamespy {
         let v = info.gamespy_version;
         let base = info.folder.split('/').next().unwrap_or_default();
-        let protocol = if v == 1 { Protocol::GameSpy1 } else { Protocol::GameSpy2 };
+        let protocol = if v == 1 {
+            Protocol::GameSpy1
+        } else {
+            Protocol::GameSpy2
+        };
         (
             protocol,
             [
@@ -1294,13 +1318,18 @@ fn add_game_of(info: &ServerInfo) -> AddGame {
         )
     } else {
         let icon = game_icons::icon_for_server(info.real_app_id(), &info.folder);
-        (Protocol::A2s, [icon, if info.goldsrc { "HL" } else { "HL2" }])
+        (
+            Protocol::A2s,
+            [icon, if info.goldsrc { "HL" } else { "HL2" }],
+        )
     };
     // Same icon, older version: Counter-Strike 1.5, Half-Life (WON).
     const OLDER: [&str; 2] = ["CS15", "HLWON"];
     icons.iter().find_map(|icon| {
-        let hits: Vec<_> =
-            games::GAMES.iter().filter(|g| g.protocol == protocol && g.icon == *icon).collect();
+        let hits: Vec<_> = games::GAMES
+            .iter()
+            .filter(|g| g.protocol == protocol && g.icon == *icon)
+            .collect();
         hits.iter()
             .find(|g| g.name.eq_ignore_ascii_case(&info.game))
             .or_else(|| hits.iter().find(|g| !OLDER.contains(&g.key)))
@@ -1844,7 +1873,11 @@ struct ImportFile {
 }
 
 fn chosen(fields: &[(Field, bool)]) -> Vec<Field> {
-    fields.iter().filter(|(_, on)| *on).map(|(f, _)| *f).collect()
+    fields
+        .iter()
+        .filter(|(_, on)| *on)
+        .map(|(f, _)| *f)
+        .collect()
 }
 
 /// Questions HLSW asks before doing something.
@@ -1975,7 +2008,11 @@ impl NewServerDraft {
         };
         let (port, query) = (self.port.trim(), self.query_port.trim());
         if query.is_empty() {
-            return if port.is_empty() { host } else { format!("{host}:{port}") };
+            return if port.is_empty() {
+                host
+            } else {
+                format!("{host}:{port}")
+            };
         }
         let port = if port.is_empty() {
             self.game
@@ -2544,7 +2581,10 @@ impl OpenHlswApp {
             self.add_game = game;
         } else if !same_game(game, self.add_game_detected)
             && same_game(self.add_game, self.add_game_detected)
-            && self.address_shown.as_ref().is_some_and(|(_, a)| *a == self.address_input)
+            && self
+                .address_shown
+                .as_ref()
+                .is_some_and(|(_, a)| *a == self.address_input)
         {
             // Recognized later (first answer): follow, unless the game was picked by hand
             // or another address is being typed.
@@ -2768,25 +2808,25 @@ impl OpenHlswApp {
     /// Starts the log listener: on the fixed port from the settings, otherwise on a free
     /// port chosen by the OS (kept until the program ends).
     fn ensure_log_listener(&mut self) -> Result<u16, String> {
-        let wanted = self.settings.fixed_log_port.then_some(self.settings.log_port);
+        let wanted = self
+            .settings
+            .fixed_log_port
+            .then_some(self.settings.log_port);
         if let Some(Ok(listener)) = &self.log_listener
             && wanted.is_none_or(|w| w == listener.port)
         {
             return Ok(listener.port);
         }
-        let result = worker::spawn_log_listener(
-            &self.notifier,
-            wanted.unwrap_or(0),
-            self.log_token.clone(),
-        )
-        .map_err(|e| match wanted {
-            Some(log_port) => tr!(
-                "Cannot listen on UDP port {log_port}: {e}",
-                log_port = log_port,
-                e = e
-            ),
-            None => tr!("Cannot open a UDP port for server logs: {e}", e = e),
-        });
+        let result =
+            worker::spawn_log_listener(&self.notifier, wanted.unwrap_or(0), self.log_token.clone())
+                .map_err(|e| match wanted {
+                    Some(log_port) => tr!(
+                        "Cannot listen on UDP port {log_port}: {e}",
+                        log_port = log_port,
+                        e = e
+                    ),
+                    None => tr!("Cannot open a UDP port for server logs: {e}", e = e),
+                });
         let port = result.as_ref().map(|l| l.port).map_err(Clone::clone);
         self.log_listener = Some(result);
         self.update_port_mapping();
@@ -3135,7 +3175,9 @@ impl OpenHlswApp {
 
     /// After starting the game: connect log, "Execute applications", "On Connection".
     fn connected(&mut self, id: ServerId, addr: &str, host: &str, port: &str, ctx: &egui::Context) {
-        let now = jiff::ZonedDateTime::now().strftime("%d.%m.%Y %H:%M:%S").to_string();
+        let now = jiff::ZonedDateTime::now()
+            .strftime("%d.%m.%Y %H:%M:%S")
+            .to_string();
         if let Some(s) = self.server_mut(id) {
             s.last_connected = Some(now.clone());
             let name = s.info.as_ref().map(|i| i.name.clone()).unwrap_or_default();
@@ -3153,7 +3195,8 @@ impl OpenHlswApp {
             .filter(|a| a.enabled && !a.command.trim().is_empty())
         {
             if let Err(e) = run_command(&app.command, addr, host, port) {
-                self.status_message = tr!("Could not run {command}: {e}", command = app.command, e = e);
+                self.status_message =
+                    tr!("Could not run {command}: {e}", command = app.command, e = e);
             }
         }
         match self.settings.on_connect {
@@ -4250,8 +4293,7 @@ impl OpenHlswApp {
                     let csv = path
                         .extension()
                         .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
-                    match read_import_file(&path).and_then(|text| server_io::import(&text, csv))
-                    {
+                    match read_import_file(&path).and_then(|text| server_io::import(&text, csv)) {
                         Ok(data) => {
                             draft.file = Some(ImportFile {
                                 path: path.display().to_string(),
@@ -4344,21 +4386,23 @@ impl OpenHlswApp {
                         self.legacy_hide_password,
                         self.legacy_auto_update_status,
                     );
-                    lists.extend(self.other_lists.iter().map(|l| SavedList {
-                        name: l.name.clone(),
-                        servers: l
-                            .servers
-                            .iter()
-                            .map(|s| {
-                                let (h, a, i) = rcon_options(s, hide, auto);
-                                SavedServer {
-                                    hide_rcon_password: Some(h),
-                                    auto_update_status: Some(a),
-                                    status_interval: Some(i),
-                                    ..s.clone()
-                                }
-                            })
-                            .collect(),
+                    lists.extend(self.other_lists.iter().map(|l| {
+                        SavedList {
+                            name: l.name.clone(),
+                            servers: l
+                                .servers
+                                .iter()
+                                .map(|s| {
+                                    let (h, a, i) = rcon_options(s, hide, auto);
+                                    SavedServer {
+                                        hide_rcon_password: Some(h),
+                                        auto_update_status: Some(a),
+                                        status_interval: Some(i),
+                                        ..s.clone()
+                                    }
+                                })
+                                .collect(),
+                        }
                     }));
                 }
                 if let Some(name) = &draft.list {
@@ -5019,7 +5063,8 @@ impl AppHandle {
 }
 
 fn lock_app(app: &std::sync::Mutex<OpenHlswApp>) -> std::sync::MutexGuard<'_, OpenHlswApp> {
-    app.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    app.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 impl eframe::App for AppHandle {
@@ -5345,7 +5390,9 @@ impl OpenHlswApp {
         crate::theme::menu_bar().ui(ui, |ui| {
             ui.menu_button(tr!("File"), |ui| {
                 if ui
-                    .button(menu_text(tr!("Global Player ID Database Editor...\tCtrl+W")))
+                    .button(menu_text(tr!(
+                        "Global Player ID Database Editor...\tCtrl+W"
+                    )))
                     .clicked()
                 {
                     actions.push(Action::OpenIdDb(None));
@@ -5374,7 +5421,10 @@ impl OpenHlswApp {
                     }
                 });
                 ui.separator();
-                if ui.button(menu_text(tr!("Minimize (no traffic)\tCtrl+M"))).clicked() {
+                if ui
+                    .button(menu_text(tr!("Minimize (no traffic)\tCtrl+M")))
+                    .clicked()
+                {
                     actions.push(Action::Minimize { no_traffic: true });
                     ui.close();
                 }
@@ -5441,7 +5491,10 @@ impl OpenHlswApp {
                     actions.push(Action::OpenDialog(Dialog::NewServer(Box::default())));
                     ui.close();
                 }
-                if ui.button(menu_text(tr!("Multi Server Insert...\tCtrl+I"))).clicked() {
+                if ui
+                    .button(menu_text(tr!("Multi Server Insert...\tCtrl+I")))
+                    .clicked()
+                {
                     actions.push(Action::OpenDialog(Dialog::MultiInsert(String::new())));
                     ui.close();
                 }
@@ -5451,7 +5504,10 @@ impl OpenHlswApp {
                     ui.close();
                 }
                 if ui
-                    .add_enabled(selected.is_some(), Button::new(menu_text(tr!("Update\tF6"))))
+                    .add_enabled(
+                        selected.is_some(),
+                        Button::new(menu_text(tr!("Update\tF6"))),
+                    )
                     .clicked()
                 {
                     actions.push(Action::Refresh(selected.unwrap_or_default()));
@@ -5486,7 +5542,10 @@ impl OpenHlswApp {
                         ui.close();
                     }
                     if ui
-                        .add_enabled(self.find.is_some(), Button::new(menu_text(tr!("Find Next\tF3"))))
+                        .add_enabled(
+                            self.find.is_some(),
+                            Button::new(menu_text(tr!("Find Next\tF3"))),
+                        )
                         .clicked()
                     {
                         actions.push(Action::FindNext);
@@ -5523,7 +5582,9 @@ impl OpenHlswApp {
                 changed |= ui
                     .checkbox(&mut v.server_list, menu_text(tr!("Server List\tCtrl+L")))
                     .changed();
-                changed |= ui.checkbox(&mut v.rules, menu_text(tr!("Rules\tCtrl+U"))).changed();
+                changed |= ui
+                    .checkbox(&mut v.rules, menu_text(tr!("Rules\tCtrl+U")))
+                    .changed();
                 ui.separator();
                 changed |= ui.checkbox(&mut v.password, tr!("Password")).changed();
                 changed |= ui
@@ -5624,8 +5685,16 @@ impl OpenHlswApp {
         }
         toolbar_separator(ui, p);
         let toggles = [
-            (ToolIcon::Rcon, view.rcon_section, tr!("Toggle Rcon Section")),
-            (ToolIcon::ServerList, view.server_list, tr!("Toggle Server List")),
+            (
+                ToolIcon::Rcon,
+                view.rcon_section,
+                tr!("Toggle Rcon Section"),
+            ),
+            (
+                ToolIcon::ServerList,
+                view.server_list,
+                tr!("Toggle Server List"),
+            ),
             (ToolIcon::Rules, view.rules, tr!("Toggle Rules")),
         ];
         for (icon, on, tip) in toggles {
@@ -5663,7 +5732,13 @@ impl OpenHlswApp {
         // every" checkbox); "Update" refreshes all servers once while it is off.
         let auto = self.settings.auto_refresh;
         if icons
-            .button(ui, ToolIcon::Refresh, true, auto, tr!("Refresh server list"))
+            .button(
+                ui,
+                ToolIcon::Refresh,
+                true,
+                auto,
+                tr!("Refresh server list"),
+            )
             .clicked()
         {
             actions.push(Action::ToggleAutoRefresh);
@@ -5679,14 +5754,26 @@ impl OpenHlswApp {
         }
         ui.add_space(3.0);
         if icons
-            .button(ui, ToolIcon::Update, !auto, false, tr!("Update server list"))
+            .button(
+                ui,
+                ToolIcon::Update,
+                !auto,
+                false,
+                tr!("Update server list"),
+            )
             .clicked()
         {
             actions.push(Action::RefreshAll);
         }
         toolbar_separator(ui, p);
         if icons
-            .button(ui, ToolIcon::ListProperties, true, false, tr!("Server List Properties"))
+            .button(
+                ui,
+                ToolIcon::ListProperties,
+                true,
+                false,
+                tr!("Server List Properties"),
+            )
             .clicked()
         {
             actions.push(Action::OpenDialog(Dialog::ListProperties(
@@ -5694,7 +5781,13 @@ impl OpenHlswApp {
             )));
         }
         if icons
-            .button(ui, ToolIcon::ServerProperties, has, false, tr!("Server Properties"))
+            .button(
+                ui,
+                ToolIcon::ServerProperties,
+                has,
+                false,
+                tr!("Server Properties"),
+            )
             .clicked()
         {
             actions.push(Action::OpenDialog(self.server_props_dialog(id)));
@@ -5730,7 +5823,11 @@ impl OpenHlswApp {
         ui.painter().rect(
             rect,
             0.0,
-            if arrow.hovered() { visuals.bg_fill } else { p.list_bg },
+            if arrow.hovered() {
+                visuals.bg_fill
+            } else {
+                p.list_bg
+            },
             Stroke::new(1.0, ui.visuals().widgets.inactive.bg_stroke.color),
             egui::StrokeKind::Inside,
         );
@@ -5967,7 +6064,7 @@ impl OpenHlswApp {
                 ui.label(tr!("Password:"));
                 password_field(ui, &mut self.join_password, self.hide_join_password, 110.0)
                     .with_edit_menu()
-                .on_hover_text(tr!("Server password used by Connect"));
+                    .on_hover_text(tr!("Server password used by Connect"));
                 ui.checkbox(&mut self.hide_join_password, tr!("Hide"));
                 toolbar_separator(ui, p);
             }
@@ -6270,9 +6367,7 @@ impl OpenHlswApp {
                         });
                     }
                     Tab::RconConfig => self.rcon_config_tab(ui, p, idx, actions),
-                    Tab::Console | Tab::Chat if self.console_window => {
-                        self.console_window_note(ui)
-                    }
+                    Tab::Console | Tab::Chat if self.console_window => self.console_window_note(ui),
                     Tab::Console => self.console_tab(ui, p, idx, actions),
                     Tab::Chat => self.chat_tab(ui, p, idx, actions),
                     Tab::BanList => self.ban_tab(ui, p, idx, actions),
@@ -6593,19 +6688,19 @@ impl OpenHlswApp {
                             s.spacing.interact_size.y = 0.0;
                         })
                         .show(|ui| {
-                        ui.set_min_width(width);
-                        if history.is_empty() {
-                            ui.label(tr!("No commands yet"));
-                        }
-                        for cmd in history.iter().rev().take(30) {
-                            if ui.button(RichText::new(cmd).monospace()).clicked() {
-                                *input = cmd.clone();
-                                cursor_to_end(ui.ctx(), resp.id, input);
-                                resp.request_focus();
-                                ui.close();
+                            ui.set_min_width(width);
+                            if history.is_empty() {
+                                ui.label(tr!("No commands yet"));
                             }
-                        }
-                    });
+                            for cmd in history.iter().rev().take(30) {
+                                if ui.button(RichText::new(cmd).monospace()).clicked() {
+                                    *input = cmd.clone();
+                                    cursor_to_end(ui.ctx(), resp.id, input);
+                                    resp.request_focus();
+                                    ui.close();
+                                }
+                            }
+                        });
                     if resp.has_focus() && !history.is_empty() {
                         let (up, down) = ui.input(|i| {
                             (i.key_pressed(Key::ArrowUp), i.key_pressed(Key::ArrowDown))
@@ -6940,8 +7035,12 @@ impl OpenHlswApp {
         }
         // Window size in points (`inner_rect` is unknown on Wayland); not while maximized,
         // the next start opens it at its normal size.
-        let (size, maximized) =
-            ui.input(|i| (i.viewport_rect().size(), i.viewport().maximized == Some(true)));
+        let (size, maximized) = ui.input(|i| {
+            (
+                i.viewport_rect().size(),
+                i.viewport().maximized == Some(true),
+            )
+        });
         if !maximized && size.x >= 1.0 && size.y >= 1.0 {
             self.console_window_size = Some(size);
         }
@@ -6980,11 +7079,15 @@ impl OpenHlswApp {
         actions: &mut Vec<Action>,
     ) {
         let Some(idx) = idx else {
-            ui.add_enabled_ui(false, |ui| ui.label(tr!("Select a server in the list first.")));
+            ui.add_enabled_ui(false, |ui| {
+                ui.label(tr!("Select a server in the list first."))
+            });
             return;
         };
         if !self.servers[idx].supports_rcon() {
-            ui.add_enabled_ui(false, |ui| ui.label(tr!("RCON is not supported for this game")));
+            ui.add_enabled_ui(false, |ui| {
+                ui.label(tr!("RCON is not supported for this game"))
+            });
             return;
         }
         // Console and chat need RCON: the login of Rcon Config (same server state) right here
@@ -6994,7 +7097,10 @@ impl OpenHlswApp {
             ui.horizontal(|ui| {
                 ui.label(tr!("Status:"));
                 ui.label(rcon_status_text(&s.rcon_status, p));
-                if ui.add(Button::new(tr!("Disconnect")).min_size(egui::vec2(75.0, 18.0))).clicked() {
+                if ui
+                    .add(Button::new(tr!("Disconnect")).min_size(egui::vec2(75.0, 18.0)))
+                    .clicked()
+                {
                     actions.push(Action::RconDisconnect(s.id));
                 }
             });
@@ -7006,7 +7112,9 @@ impl OpenHlswApp {
                 ui.add_space(8.0);
                 ui.vertical(|ui| {
                     ui.add_space(16.0);
-                    ui.label(tr!("Enter the RCON password and press Test to use console and chat."));
+                    ui.label(tr!(
+                        "Enter the RCON password and press Test to use console and chat."
+                    ));
                 });
             });
         }
@@ -7166,14 +7274,16 @@ impl OpenHlswApp {
         };
         window
             // Message boxes draw their own white area and button band, edge to edge.
-            .margin(if matches!(
-                dialog,
-                Dialog::Confirm(_) | Dialog::ConfirmDeleteList | Dialog::Message(..)
-            ) {
-                0
-            } else {
-                8
-            })
+            .margin(
+                if matches!(
+                    dialog,
+                    Dialog::Confirm(_) | Dialog::ConfirmDeleteList | Dialog::Message(..)
+                ) {
+                    0
+                } else {
+                    8
+                },
+            )
             .show(ctx, |ui| {
                 let ok_cancel = |ui: &mut Ui| -> (bool, bool) {
                     ui.add_space(6.0);
@@ -7238,7 +7348,10 @@ impl OpenHlswApp {
                     Dialog::NewServer(draft) => {
                         // The form scrolls in the fixed window; below it the error line and
                         // the buttons.
-                        let footer = 4.0 * ui.spacing().item_spacing.y + 6.0 + 22.0 + 6.0
+                        let footer = 4.0 * ui.spacing().item_spacing.y
+                            + 6.0
+                            + 22.0
+                            + 6.0
                             + ui.text_style_height(&TextStyle::Body);
                         ScrollArea::vertical()
                             .id_salt("new_server_scroll")
@@ -7397,28 +7510,25 @@ impl OpenHlswApp {
                         close |= cancel;
                     }
                     Dialog::ExportServers(draft) => {
-                        let (export, cancel) =
-                            export_wizard(ui, draft, &export_lists);
+                        let (export, cancel) = export_wizard(ui, draft, &export_lists);
                         if export {
                             actions.push(Action::ExportServers(draft.clone()));
                             close = true;
                         }
                         close |= cancel;
                     }
-                    Dialog::ImportServers(draft) => {
-                        match import_wizard(ui, draft, &list_name) {
-                            ImportStep::Stay => {}
-                            ImportStep::PickFile => {
-                                actions.push(Action::PickImportFile);
-                                close = true;
-                            }
-                            ImportStep::Import(file) => {
-                                actions.push(Action::ImportServers(file));
-                                close = true;
-                            }
-                            ImportStep::Cancel => close = true,
+                    Dialog::ImportServers(draft) => match import_wizard(ui, draft, &list_name) {
+                        ImportStep::Stay => {}
+                        ImportStep::PickFile => {
+                            actions.push(Action::PickImportFile);
+                            close = true;
                         }
-                    }
+                        ImportStep::Import(file) => {
+                            actions.push(Action::ImportServers(file));
+                            close = true;
+                        }
+                        ImportStep::Cancel => close = true,
+                    },
                     Dialog::ConnectLog => {
                         ScrollArea::vertical()
                             .max_height(300.0)
@@ -8166,8 +8276,7 @@ impl OpenHlswApp {
                                             let mut find = TypeAhead::begin(ui);
                                             for k in IdKind::ALL {
                                                 let text = crate::i18n::t(k.name());
-                                                let r =
-                                                    ui.selectable_value(&mut ed.kind, k, text);
+                                                let r = ui.selectable_value(&mut ed.kind, k, text);
                                                 find.item(&r, text);
                                             }
                                             find.finish(ui);
@@ -8547,12 +8656,7 @@ impl OpenHlswApp {
                         ui.label(
                             RichText::new(tr!("Password:")).color(ui.visuals().weak_text_color()),
                         );
-                        password_field(
-                            ui,
-                            &mut self.join_password,
-                            self.hide_join_password,
-                            160.0,
-                        );
+                        password_field(ui, &mut self.join_password, self.hide_join_password, 160.0);
                         ui.end_row();
                     });
                 ui.add_space(6.0);
@@ -9758,8 +9862,10 @@ fn server_table(
                                 }
                                 // Room for a key on every row; the key shows on servers that
                                 // need a password to join, like HLSW.
-                                let (slot, response) =
-                                    ui.allocate_exact_size(egui::vec2(KEY_SLOT, 16.0), Sense::hover());
+                                let (slot, response) = ui.allocate_exact_size(
+                                    egui::vec2(KEY_SLOT, 16.0),
+                                    Sense::hover(),
+                                );
                                 let passworded = info.is_some_and(|i| i.passworded);
                                 draw_key(ui.painter(), slot, passworded);
                                 response.on_hover_text(if passworded {
@@ -9988,7 +10094,10 @@ fn server_menu_items(ui: &mut Ui, s: &Server, other_lists: &[String], actions: &
         actions.push(Action::OpenDialog(props_dialog(s)));
         ui.close();
     }
-    if ui.button(menu_text(tr!("Trace Route...\tCtrl+T"))).clicked() {
+    if ui
+        .button(menu_text(tr!("Trace Route...\tCtrl+T")))
+        .clicked()
+    {
         actions.push(Action::TraceRoute(id));
         ui.close();
     }
@@ -10087,9 +10196,9 @@ fn info_panel(
                                     .size(title_size)
                                     .family(crate::theme::bold()),
                             )
-                                .wrap()
-                                .selectable(false)
-                                .sense(Sense::click()),
+                            .wrap()
+                            .selectable(false)
+                            .sense(Sense::click()),
                         );
                         copy.menu(&r, tr!("Name"), t);
                     }
@@ -10135,7 +10244,8 @@ fn info_panel(
                         ui.label(RichText::new(tr!("No server selected.")).color(p.weak_text));
                         return;
                     };
-                    let text = |t: String| RichText::new(if t.is_empty() { "-".to_string() } else { t });
+                    let text =
+                        |t: String| RichText::new(if t.is_empty() { "-".to_string() } else { t });
 
                     ui.spacing_mut().interact_size.y = 14.0;
                     egui::Grid::new("info_grid")
@@ -10143,15 +10253,16 @@ fn info_panel(
                         .spacing([10.0, 2.0])
                         .show(ui, |ui| {
                             // Every value has a right-click menu to copy it (see `InfoCopy`).
-                            let row = |ui: &mut Ui, copy: &mut InfoCopy, key: &str, value: RichText| {
-                                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                                    ui.label(RichText::new(key).color(p.text));
-                                });
-                                let text = value.text().to_string();
-                                let r = ui.add(Label::new(value).wrap().sense(Sense::click()));
-                                copy.menu(&r, key, &text);
-                                ui.end_row();
-                            };
+                            let row =
+                                |ui: &mut Ui, copy: &mut InfoCopy, key: &str, value: RichText| {
+                                    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                                        ui.label(RichText::new(key).color(p.text));
+                                    });
+                                    let text = value.text().to_string();
+                                    let r = ui.add(Label::new(value).wrap().sense(Sense::click()));
+                                    copy.menu(&r, key, &text);
+                                    ui.end_row();
+                                };
                             row(ui, &mut copy, tr!("Address"), text(s.address.to_string()));
                             let ping = match (&s.state, s.ping) {
                                 (QueryState::Online, Some(ms)) => {
@@ -10185,8 +10296,15 @@ fn info_panel(
                                     };
                                     row(ui, &mut copy, tr!("Provider"), text(provider));
                                 }
-                                Some(Some(_)) => row(ui, &mut copy, tr!("Location"), text(tr!("unknown").into())),
-                                Some(None) => row(ui, &mut copy, tr!("Location"), text(tr!("Local network").into())),
+                                Some(Some(_)) => {
+                                    row(ui, &mut copy, tr!("Location"), text(tr!("unknown").into()))
+                                }
+                                Some(None) => row(
+                                    ui,
+                                    &mut copy,
+                                    tr!("Location"),
+                                    text(tr!("Local network").into()),
+                                ),
                                 None => {}
                             }
                             if let Some(i) = &s.info {
@@ -10206,24 +10324,37 @@ fn info_panel(
                                     openhlsw::with_detail(&i.game, &[&i.folder, &app_id])
                                 };
                                 // The game's icon before its name, like in the server list.
-                        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                            ui.label(RichText::new(tr!("Game")).color(p.text));
-                        });
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
-                            if let Some(icons) = game_icons {
-                                icons.show(ui, s.icon_key(), 16.0);
-                            }
-                            let r = ui.add(Label::new(text(game.clone())).wrap().sense(Sense::click()));
-                            copy.menu(&r, tr!("Game"), &game);
-                        });
-                        ui.end_row();
+                                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                                    ui.label(RichText::new(tr!("Game")).color(p.text));
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    if let Some(icons) = game_icons {
+                                        icons.show(ui, s.icon_key(), 16.0);
+                                    }
+                                    let r = ui.add(
+                                        Label::new(text(game.clone())).wrap().sense(Sense::click()),
+                                    );
+                                    copy.menu(&r, tr!("Game"), &game);
+                                });
+                                ui.end_row();
                                 let mut players = format!("{} / {}", i.players, i.max_players);
                                 if i.bots > 0 {
                                     players += &tr!(" ({bots} bots)", bots = i.bots);
                                 }
-                                let pc = if s.is_full() { p.red } else if s.humans() > 0 { p.green } else { p.text };
-                                row(ui, &mut copy, tr!("Players"), RichText::new(players).color(pc));
+                                let pc = if s.is_full() {
+                                    p.red
+                                } else if s.humans() > 0 {
+                                    p.green
+                                } else {
+                                    p.text
+                                };
+                                row(
+                                    ui,
+                                    &mut copy,
+                                    tr!("Players"),
+                                    RichText::new(players).color(pc),
+                                );
                                 let next = s
                                     .rule("sm_nextmap")
                                     .filter(|n| !n.is_empty())
@@ -10258,11 +10389,17 @@ fn info_panel(
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 4.0;
                                     let kind = i.kind_name();
-                                    let r = ui.add(Label::new(text(kind.clone())).wrap().sense(Sense::click()));
+                                    let r = ui.add(
+                                        Label::new(text(kind.clone())).wrap().sense(Sense::click()),
+                                    );
                                     copy.menu(&r, tr!("Server Type"), &kind);
-                                    if let (Some(icons), Some(icon)) =
-                                        (game_icons, game_icons::icon_for_os(i.environment, ui.visuals().dark_mode))
-                                    {
+                                    if let (Some(icons), Some(icon)) = (
+                                        game_icons,
+                                        game_icons::icon_for_os(
+                                            i.environment,
+                                            ui.visuals().dark_mode,
+                                        ),
+                                    ) {
                                         icons.show(ui, icon, 16.0);
                                     }
                                 });
@@ -10275,7 +10412,8 @@ fn info_panel(
                                 }
                                 row(ui, &mut copy, tr!("Anti-Cheat"), text(s.anticheat(true)));
                                 row(
-                                    ui, &mut copy,
+                                    ui,
+                                    &mut copy,
                                     tr!("Password"),
                                     text(if i.passworded {
                                         tr!("Yes").into()
@@ -10291,7 +10429,8 @@ fn info_panel(
                                 }
                                 if let Some(port) = i.tv_port {
                                     row(
-                                        ui, &mut copy,
+                                        ui,
+                                        &mut copy,
                                         tr!("SourceTV"),
                                         text(tr!(
                                             "{name} (port {port})",
@@ -10302,9 +10441,18 @@ fn info_panel(
                                 }
                             }
                             if let Some(t) = &s.last_seen {
-                                let ago = t.timestamp().duration_until(jiff::Timestamp::now()).as_secs().max(0);
+                                let ago = t
+                                    .timestamp()
+                                    .duration_until(jiff::Timestamp::now())
+                                    .as_secs()
+                                    .max(0);
                                 let when = t.strftime("%Y-%m-%d %H:%M:%S");
-                                row(ui, &mut copy, tr!("Last Seen"), text(format!("{when} ({})", elapsed_short(ago as u64))));
+                                row(
+                                    ui,
+                                    &mut copy,
+                                    tr!("Last Seen"),
+                                    text(format!("{when} ({})", elapsed_short(ago as u64))),
+                                );
                             }
                             if let Some(c) = &s.last_connected {
                                 row(ui, &mut copy, tr!("Last Connected"), text(c.clone()));
@@ -10403,12 +10551,19 @@ fn draw_key(painter: &egui::Painter, slot: egui::Rect, passworded: bool) {
         )
     } else {
         // Faded, so a server without a password reads as "off" next to the gold key.
-        let fade = if painter.ctx().theme() == egui::Theme::Dark { 0.18 } else { 0.35 };
+        let fade = if painter.ctx().theme() == egui::Theme::Dark {
+            0.18
+        } else {
+            0.35
+        };
         let dim = |g: u8| Color32::from_gray(g).gamma_multiply(fade);
         (dim(0x9C), dim(0xC4), dim(0xDC))
     };
     let blade = [at(8.6, 7.4), at(2.4, 13.6)];
-    let teeth = [[at(4.4, 11.6), at(6.2, 13.4)], [at(2.9, 13.1), at(4.3, 14.5)]];
+    let teeth = [
+        [at(4.4, 11.6), at(6.2, 13.4)],
+        [at(2.9, 13.1), at(4.3, 14.5)],
+    ];
     // Outline first, then the gold over it.
     painter.line_segment(blade, Stroke::new(4.4 * s, outline));
     for t in teeth {
@@ -11350,7 +11505,10 @@ fn players_table(
     let mut by_number: Vec<&PlayerRow> = data.rows.iter().collect();
     by_number.sort_by(|a, b| player_order(a, b, ("#", true)));
     let number = |r: &PlayerRow| {
-        by_number.iter().position(|x| std::ptr::eq(*x, r)).map_or(0, |i| i + 1)
+        by_number
+            .iter()
+            .position(|x| std::ptr::eq(*x, r))
+            .map_or(0, |i| i + 1)
     };
     let order: Vec<&str> = list.iter().map(|r| r.player.name.as_str()).collect();
     sel.retain(&order);
@@ -11720,7 +11878,11 @@ fn player_context_menu(
         copy(ui, tr!("Addr"), lines(&addr_of));
         ui.separator();
         if !single {
-            copy(ui, tr!("Marked Rows"), Some(players_as_text(targets, number)));
+            copy(
+                ui,
+                tr!("Marked Rows"),
+                Some(players_as_text(targets, number)),
+            );
         }
         copy(ui, tr!("Whole Table"), Some(players_as_text(list, number)));
     });
@@ -11944,7 +12106,9 @@ fn rules_table(
         .filter(|(_, id, ..)| sel.contains(id))
         .map(|(r, ..)| *r)
         .collect();
-    let marked_info = rows.iter().any(|(_, id, info, _)| *info && sel.contains(id));
+    let marked_info = rows
+        .iter()
+        .any(|(_, id, info, _)| *info && sel.contains(id));
     // Like HLSW only one rule is marked at a time (no Ctrl / Shift / Ctrl+A).
     // Ctrl+C while the mouse is over the list copies it.
     if ui.rect_contains_pointer(ui.max_rect()) && !ui.ctx().text_edit_focused() {
@@ -12133,8 +12297,8 @@ fn rcon_password_grid(ui: &mut Ui, p: &Palette, s: &mut Server, actions: &mut Ve
         .num_columns(2)
         .spacing([8.0, 5.0])
         .show(ui, |ui| {
-            let pw = password_field(ui, &mut s.rcon_password, s.hide_password, 105.0)
-                .with_edit_menu();
+            let pw =
+                password_field(ui, &mut s.rcon_password, s.hide_password, 105.0).with_edit_menu();
             // Typing only edits the password: the server is asked with it when
             // Test (or Enter) is pressed, not on every key (failed RCON logins get
             // the address banned).
@@ -12144,7 +12308,10 @@ fn rcon_password_grid(ui: &mut Ui, p: &Palette, s: &mut Server, actions: &mut Ve
             if pw.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 actions.push(Action::RconTest(id));
             }
-            if ui.add(Button::new(tr!("Test")).min_size(egui::vec2(75.0, 18.0))).clicked() {
+            if ui
+                .add(Button::new(tr!("Test")).min_size(egui::vec2(75.0, 18.0)))
+                .clicked()
+            {
                 actions.push(Action::RconTest(id));
             }
             ui.end_row();
@@ -12168,9 +12335,9 @@ fn rcon_password_grid(ui: &mut Ui, p: &Palette, s: &mut Server, actions: &mut Ve
                 ui.add_space(14.0);
                 if ui
                     .checkbox(&mut s.save_password, tr!("Save"))
-                    .on_hover_text(
-                        tr!("Stores the password in plain text in the settings file"),
-                    )
+                    .on_hover_text(tr!(
+                        "Stores the password in plain text in the settings file"
+                    ))
                     .changed()
                 {
                     actions.push(Action::SaveConfig);
@@ -12202,9 +12369,11 @@ fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, flags: Option<&Flags>
     let tree = channel_tree(&s.channels, &s.players);
     // Rows of exactly ROW_HEIGHT, so only the visible ones are laid out (`show_rows`).
     ui.spacing_mut().item_spacing.y = 0.0;
-    egui::ScrollArea::both()
-        .auto_shrink(false)
-        .show_rows(ui, ROW_HEIGHT, tree.len(), |ui, range| {
+    egui::ScrollArea::both().auto_shrink(false).show_rows(
+        ui,
+        ROW_HEIGHT,
+        tree.len(),
+        |ui, range| {
             for &(depth, row) in &tree[range] {
                 let size = egui::vec2(ui.available_width(), ROW_HEIGHT);
                 let layout = egui::Layout::left_to_right(egui::Align::Center);
@@ -12253,7 +12422,8 @@ fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, flags: Option<&Flags>
                     }
                 });
             }
-        });
+        },
+    );
 }
 
 fn format_duration(seconds: f32) -> String {
@@ -12495,7 +12665,12 @@ const NEW_SERVER_SIZE: [f32; 2] = [600.0, 780.0];
 
 /// The "New server" wizard: the game with what it needs, then every setting of the server.
 fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
-    let p = if ui.visuals().dark_mode { Theme::Dark } else { Theme::Light }.palette();
+    let p = if ui.visuals().dark_mode {
+        Theme::Dark
+    } else {
+        Theme::Light
+    }
+    .palette();
     let weak = ui.visuals().weak_text_color();
     // Inner width of the group boxes: label, field and the "required" mark.
     let width = FORM_LABEL + FORM_FIELD + 60.0;
@@ -12517,8 +12692,16 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
             ui.add_space((FORM_LABEL - width).max(0.0));
             add(ui);
             if let Some(required) = required {
-                let text = if required { tr!("required") } else { tr!("optional") };
-                let color = if required { ui.visuals().text_color() } else { weak };
+                let text = if required {
+                    tr!("required")
+                } else {
+                    tr!("optional")
+                };
+                let color = if required {
+                    ui.visuals().text_color()
+                } else {
+                    weak
+                };
                 ui.label(RichText::new(text).color(color).small());
             }
         });
@@ -12535,11 +12718,21 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
 
     group_box(ui, &p, tr!("1. Game"), width, |ui| {
         row(ui, tr!("Game:"), Some(true), &mut |ui| {
-            game_picker(ui, &mut d.game, &mut d.search, &mut d.list_open, FORM_FIELD, false, icons)
+            game_picker(
+                ui,
+                &mut d.game,
+                &mut d.search,
+                &mut d.list_open,
+                FORM_FIELD,
+                false,
+                icons,
+            )
         });
         note(
             ui,
-            tr!("The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game."),
+            tr!(
+                "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game."
+            ),
         );
         ui.add_space(4.0);
         game_facts(ui, d.game);
@@ -12548,7 +12741,10 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
         row(ui, tr!("Host or IP:"), Some(true), &mut |ui| {
             field(ui, &mut d.host, "203.0.113.10")
         });
-        note(ui, tr!("Host name or IP address of the server, e.g. 203.0.113.10 or play.example.org."));
+        note(
+            ui,
+            tr!("Host name or IP address of the server, e.g. 203.0.113.10 or play.example.org."),
+        );
         let default_port = d
             .game
             .map(|g| g.default_port)
@@ -12559,7 +12755,10 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
         });
         note(
             ui,
-            &tr!("The port players connect to. Empty = {port}, the game's usual port.", port = default_port),
+            &tr!(
+                "The port players connect to. Empty = {port}, the game's usual port.",
+                port = default_port
+            ),
         );
         let port = d.port.trim().parse().unwrap_or(default_port);
         let query = d.game.and_then(|g| g.query_port(port));
@@ -12598,7 +12797,12 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
                 },
             );
             if rcon_support(d.game) == RconSupport::Maybe {
-                note(ui, tr!("This game answers like a Source server: openHLSW tries Source RCON on the game port. Whether that works depends on the game's server."));
+                note(
+                    ui,
+                    tr!(
+                        "This game answers like a Source server: openHLSW tries Source RCON on the game port. Whether that works depends on the game's server."
+                    ),
+                );
             }
             ui.horizontal(|ui| {
                 ui.add_space(FORM_LABEL + ui.spacing().item_spacing.x);
@@ -12625,13 +12829,19 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
                     "This game writes its server log only to a file on the server (g_log), so Get Log, Ban List and Change Level are not available; the Console and Chat tabs are."
                 )
             } else if d.game.is_some_and(|g| g.key == "CS2") {
-                tr!("Server log (Console and Chat tabs): Counter-Strike 2 sends it over HTTP to openHLSW. Set a fixed port under Settings → Connections and allow it for UDP and TCP in your firewall.")
+                tr!(
+                    "Server log (Console and Chat tabs): Counter-Strike 2 sends it over HTTP to openHLSW. Set a fixed port under Settings → Connections and allow it for UDP and TCP in your firewall."
+                )
             } else {
-                tr!("Server log (Console and Chat tabs): the server sends it over UDP to openHLSW. Set a fixed port under Settings → Connections and allow it in your firewall.")
+                tr!(
+                    "Server log (Console and Chat tabs): the server sends it over UDP to openHLSW. Set a fixed port under Settings → Connections and allow it in your firewall."
+                )
             };
             note(ui, log);
         } else {
-            let text = if rcon_support(d.game) == RconSupport::OwnQueryPort || !d.query_port.trim().is_empty() {
+            let text = if rcon_support(d.game) == RconSupport::OwnQueryPort
+                || !d.query_port.trim().is_empty()
+            {
                 tr!("Servers with a query port of their own have no RCON in openHLSW.")
             } else {
                 tr!("RCON is not supported for this game")
@@ -12640,12 +12850,17 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
         }
     });
     group_box(ui, &p, tr!("4. More"), width, |ui| {
-        row(ui, tr!("Comment:"), Some(false), &mut |ui| field(ui, &mut d.comment, ""));
+        row(ui, tr!("Comment:"), Some(false), &mut |ui| {
+            field(ui, &mut d.comment, "")
+        });
         note(ui, tr!("Your own note for this server."));
         row(ui, tr!("Additional parameters:"), Some(false), &mut |ui| {
             field(ui, &mut d.params, tr!("start parameters of the game"))
         });
-        note(ui, tr!("Extra start parameters of the game when you connect from openHLSW."));
+        note(
+            ui,
+            tr!("Extra start parameters of the game when you connect from openHLSW."),
+        );
     });
 }
 
@@ -12699,13 +12914,17 @@ fn game_picker(
         atoms.push_left(egui::Atom::custom(icon, GameIcons::slot(ui)));
     }
     let button = Button::new(atoms)
-    .min_size(egui::vec2(width, 22.0))
-    .atom_ui(ui);
+        .min_size(egui::vec2(width, 22.0))
+        .atom_ui(ui);
     // The down arrow of a dropdown (the system fonts may lack the glyph).
     if let Some(r) = button.rect(egui::IdSalt::new("picker_arrow")) {
         let c = r.center();
         ui.painter().add(egui::Shape::convex_polygon(
-            vec![c + egui::vec2(-4.0, -2.0), c + egui::vec2(4.0, -2.0), c + egui::vec2(0.0, 2.5)],
+            vec![
+                c + egui::vec2(-4.0, -2.0),
+                c + egui::vec2(4.0, -2.0),
+                c + egui::vec2(0.0, 2.5),
+            ],
             ui.visuals().text_color(),
             Stroke::NONE,
         ));
@@ -12763,35 +12982,50 @@ fn game_picker(
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     if list.is_empty() {
-                        ui.label(RichText::new(tr!("No game found")).color(ui.visuals().weak_text_color()));
+                        ui.label(
+                            RichText::new(tr!("No game found"))
+                                .color(ui.visuals().weak_text_color()),
+                        );
                     }
                     // Like HLSW without a search: Auto detect, the games that cannot be
                     // detected, then all games (Err = section title).
-                    let rows: Vec<Result<AddGame, &str>> = if hlsw_sections && search_text.trim().is_empty() {
-                        std::iter::once(Ok(None))
-                            .chain([Err(tr!("--- Not detectable games ---"))])
-                            .chain(games::GAMES.iter().filter(|g| g.not_detectable).map(|g| Ok(Some(g))))
-                            .chain([Err(tr!("--- All games ---"))])
-                            .chain(games::GAMES.iter().map(|g| Ok(Some(g))))
-                            .collect()
-                    } else {
-                        list.iter().map(|e| Ok(*e)).collect()
-                    };
+                    let rows: Vec<Result<AddGame, &str>> =
+                        if hlsw_sections && search_text.trim().is_empty() {
+                            std::iter::once(Ok(None))
+                                .chain([Err(tr!("--- Not detectable games ---"))])
+                                .chain(
+                                    games::GAMES
+                                        .iter()
+                                        .filter(|g| g.not_detectable)
+                                        .map(|g| Ok(Some(g))),
+                                )
+                                .chain([Err(tr!("--- All games ---"))])
+                                .chain(games::GAMES.iter().map(|g| Ok(Some(g))))
+                                .collect()
+                        } else {
+                            list.iter().map(|e| Ok(*e)).collect()
+                        };
                     let mut scrolled = false;
                     for row in &rows {
                         let entry = match row {
                             Ok(entry) => entry,
                             Err(title) => {
-                                ui.label(RichText::new(*title).color(ui.visuals().weak_text_color()));
+                                ui.label(
+                                    RichText::new(*title).color(ui.visuals().weak_text_color()),
+                                );
                                 continue;
                             }
                         };
                         let selected = same_game(*entry, *game);
                         let label = entry.map_or(tr!("Auto detect"), |g| g.name);
-                        let r = Button::selectable(selected, (egui::Atom::custom(row_icon, slot), label))
-                            .min_size(egui::vec2(ui.available_width(), 0.0))
-                            .atom_ui(ui);
-                        if let (Some(icons), Some(g), Some(rect)) = (icons, entry, r.rect(row_icon)) {
+                        let r = Button::selectable(
+                            selected,
+                            (egui::Atom::custom(row_icon, slot), label),
+                        )
+                        .min_size(egui::vec2(ui.available_width(), 0.0))
+                        .atom_ui(ui);
+                        if let (Some(icons), Some(g), Some(rect)) = (icons, entry, r.rect(row_icon))
+                        {
                             icons.paint(ui, g.icon, rect);
                         }
                         let r = match entry {
@@ -13217,7 +13451,6 @@ fn translate_log(line: &str) -> String {
     out
 }
 
-
 /// Drops the date/time prefix of a log line when it says the same as the console's own
 /// time column (within a minute), so date and time show only once. A server clock in
 /// another time zone or far off keeps its prefix: that time is not shown anywhere else.
@@ -13247,11 +13480,7 @@ fn mask_password(text: &str, password: Option<&str>) -> String {
 const WIZARD_BUTTON: egui::Vec2 = egui::vec2(90.0, 22.0);
 
 /// Server list → Export: which servers, format and fields. Returns (export, cancel).
-fn export_wizard(
-    ui: &mut Ui,
-    draft: &mut ExportDraft,
-    lists: &[(String, usize)],
-) -> (bool, bool) {
+fn export_wizard(ui: &mut Ui, draft: &mut ExportDraft, lists: &[(String, usize)]) -> (bool, bool) {
     ui.strong(tr!("Server list"));
     let all = tr!("All server lists ({count})", count = lists.len());
     let label = |list: &Option<String>| match list {
@@ -13351,7 +13580,9 @@ fn import_wizard(ui: &mut Ui, draft: &mut ImportDraft, list_name: &str) -> Impor
         ));
         ui.add_space(6.0);
         ui.strong(tr!("Text"));
-        ui.label(tr!("One address per line, optionally followed by a comment."));
+        ui.label(tr!(
+            "One address per line, optionally followed by a comment."
+        ));
         if let Some(e) = &draft.error {
             ui.add_space(6.0);
             ui.colored_label(Color32::from_rgb(220, 60, 60), e);
@@ -13382,17 +13613,14 @@ fn import_wizard(ui: &mut Ui, draft: &mut ImportDraft, list_name: &str) -> Impor
         lists = data.lists.len()
     ));
     if !data.skipped.is_empty() {
-        egui::CollapsingHeader::new(tr!(
-            "{n} entries could not be read",
-            n = data.skipped.len()
-        ))
-        .show(ui, |ui| {
-            ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
-                for reason in &data.skipped {
-                    ui.label(reason);
-                }
+        egui::CollapsingHeader::new(tr!("{n} entries could not be read", n = data.skipped.len()))
+            .show(ui, |ui| {
+                ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
+                    for reason in &data.skipped {
+                        ui.label(reason);
+                    }
+                });
             });
-        });
     }
     ui.add_space(6.0);
     ui.strong(tr!("Fields"));
@@ -13464,7 +13692,10 @@ fn read_import_file(path: &std::path::Path) -> Result<String, String> {
     const MAX: u64 = 16 * 1024 * 1024;
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > MAX {
-        return Err(tr!("The file is too big ({size} MB).", size = size / (1024 * 1024)));
+        return Err(tr!(
+            "The file is too big ({size} MB).",
+            size = size / (1024 * 1024)
+        ));
     }
     std::fs::read_to_string(path).map_err(|e| e.to_string())
 }
@@ -14025,7 +14256,10 @@ mod tests {
         let all = game_matches("");
         assert!(all[0].is_none() && all.len() == games::GAMES.len() + 1);
         let bf = game_matches("BATTLEFIELD");
-        assert!(bf.iter().all(|g| g.is_some_and(|g| g.name.contains("Battlefield"))));
+        assert!(
+            bf.iter()
+                .all(|g| g.is_some_and(|g| g.name.contains("Battlefield")))
+        );
         // Down from "Auto detect", up stops at the top, a game not in the list → the first.
         let key = |g: AddGame| g.map(|g| g.key);
         assert_eq!(key(step_game(&all, None, 1)), Some(games::GAMES[0].key));
@@ -14040,16 +14274,32 @@ mod tests {
         let addr = "185.242.112.235:17710:29900";
         let (mut last, mut input) = (None, String::new());
         // Selecting a server shows its address as it would be typed.
-        assert!(refill_address(&mut last, Some((1, addr.into())), &mut input));
+        assert!(refill_address(
+            &mut last,
+            Some((1, addr.into())),
+            &mut input
+        ));
         assert_eq!(input, addr);
         // What the user types survives refreshes of the same selection.
         input = "185.242.112.235:17711:29900".into();
-        assert!(!refill_address(&mut last, Some((1, addr.into())), &mut input));
+        assert!(!refill_address(
+            &mut last,
+            Some((1, addr.into())),
+            &mut input
+        ));
         assert_eq!(input, "185.242.112.235:17711:29900");
         // Another server, or the same server with a changed address, fills the field again.
-        assert!(refill_address(&mut last, Some((2, "1.2.3.4:27015".into())), &mut input));
+        assert!(refill_address(
+            &mut last,
+            Some((2, "1.2.3.4:27015".into())),
+            &mut input
+        ));
         assert_eq!(input, "1.2.3.4:27015");
-        assert!(refill_address(&mut last, Some((2, "1.2.3.4:27016".into())), &mut input));
+        assert!(refill_address(
+            &mut last,
+            Some((2, "1.2.3.4:27016".into())),
+            &mut input
+        ));
         assert_eq!(input, "1.2.3.4:27016");
         // No server selected: the field is empty (the hint shows).
         assert!(refill_address(&mut last, None, &mut input));
@@ -14060,7 +14310,10 @@ mod tests {
 
     #[test]
     fn new_server_address() {
-        let bf2 = games::GAMES.iter().find(|g| g.default_query_port == 29900).unwrap();
+        let bf2 = games::GAMES
+            .iter()
+            .find(|g| g.default_query_port == 29900)
+            .unwrap();
         let draft = |game, host: &str, port: &str, query: &str| NewServerDraft {
             game,
             host: host.into(),
@@ -14069,9 +14322,18 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(draft(None, " 1.2.3.4 ", "", "").address_input(), "1.2.3.4");
-        assert_eq!(draft(None, "1.2.3.4", "27016", "").address_input(), "1.2.3.4:27016");
-        assert_eq!(draft(None, "::1", "27016", "").address_input(), "[::1]:27016");
-        assert_eq!(draft(None, "h", "", "27020").address_input(), "h:27015:27020");
+        assert_eq!(
+            draft(None, "1.2.3.4", "27016", "").address_input(),
+            "1.2.3.4:27016"
+        );
+        assert_eq!(
+            draft(None, "::1", "27016", "").address_input(),
+            "[::1]:27016"
+        );
+        assert_eq!(
+            draft(None, "h", "", "27020").address_input(),
+            "h:27015:27020"
+        );
         assert_eq!(
             draft(Some(bf2), "h", "", "29901").address_input(),
             format!("h:{}:29901", bf2.default_port)
@@ -14143,7 +14405,10 @@ mod tests {
         let mut sent = VecDeque::new();
         assert!(geo_request_allowed(&mut sent, t0));
         sent.push_back(t0);
-        assert!(!geo_request_allowed(&mut sent, t0 + Duration::from_millis(500)));
+        assert!(!geo_request_allowed(
+            &mut sent,
+            t0 + Duration::from_millis(500)
+        ));
         for s in 1..14 {
             assert!(geo_request_allowed(&mut sent, at(s)));
             sent.push_back(at(s));
@@ -14194,7 +14459,13 @@ mod tests {
     #[test]
     fn log_file_date_takes_digits_only() {
         assert_eq!(log_file_date("11/04/2026 - 05:49:02: x"), "2026-11-04");
-        for bad in ["AB/CD/D:\\a x", "11/04/..\\x", "11/04/\\\\h\\ x", "short", "ä1/04/2026"] {
+        for bad in [
+            "AB/CD/D:\\a x",
+            "11/04/..\\x",
+            "11/04/\\\\h\\ x",
+            "short",
+            "ä1/04/2026",
+        ] {
             assert_eq!(log_file_date(bad), "log", "{bad}");
         }
     }
@@ -14583,7 +14854,10 @@ mod tests {
         // Old config: no per-server values, the old global ones are taken.
         let old: SavedServer = serde_json::from_str(r#"{"address":"203.0.113.10:27015"}"#).unwrap();
         assert_eq!(rcon_options(&old, false, false), (false, false, 30));
-        assert_eq!(rcon_options(&old, true, true), (true, true, STATUS_INTERVAL_DEFAULT));
+        assert_eq!(
+            rcon_options(&old, true, true),
+            (true, true, STATUS_INTERVAL_DEFAULT)
+        );
 
         // Own values win; a hand-edited interval is clamped.
         let own: SavedServer = serde_json::from_str(
@@ -14603,12 +14877,18 @@ mod tests {
         let (notifier, _events) = Notifier::new(egui::Context::default());
         let address = ServerAddress::parse("203.0.113.10:27015").unwrap();
         let mut s = Server::new(1, address, &notifier);
-        assert_eq!(s.change_level_cmd(true, "dod_anzio"), "changelevel dod_anzio");
+        assert_eq!(
+            s.change_level_cmd(true, "dod_anzio"),
+            "changelevel dod_anzio"
+        );
         s.rules.push(Rule {
             key: "amxmodx_version".into(),
             value: "1.10.0".into(),
         });
-        assert_eq!(s.change_level_cmd(false, "dod_anzio"), "changelevel dod_anzio");
+        assert_eq!(
+            s.change_level_cmd(false, "dod_anzio"),
+            "changelevel dod_anzio"
+        );
         assert_eq!(s.change_level_cmd(true, "dod_anzio"), "amx_map dod_anzio");
         s.rules[0].key = "sourcemod_version".into();
         assert_eq!(s.change_level_cmd(true, "de_dust2"), "sm_map de_dust2");
@@ -14621,7 +14901,10 @@ mod tests {
         events: Vec<egui::Event>,
     ) -> Option<egui::Rect> {
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 900.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 900.0),
+            )),
             events,
             ..Default::default()
         };
@@ -14655,7 +14938,11 @@ mod tests {
                     pressed,
                     modifiers: Default::default(),
                 };
-                new_server_frame(&ctx, &mut d, vec![egui::Event::PointerMoved(pos), click(true)]);
+                new_server_frame(
+                    &ctx,
+                    &mut d,
+                    vec![egui::Event::PointerMoved(pos), click(true)],
+                );
                 new_server_frame(&ctx, &mut d, vec![click(false)]);
                 new_server_frame(&ctx, &mut d, vec![])
             })
@@ -14831,7 +15118,8 @@ mod tests {
         let address = ServerAddress::parse("203.0.113.10:27015").unwrap();
         let mut s = Server::new(1, address, &notifier);
         assert!(!s.is_full());
-        for (players, bots, max, full) in [(16, 0, 16, true), (16, 2, 16, false), (0, 0, 0, false)] {
+        for (players, bots, max, full) in [(16, 0, 16, true), (16, 2, 16, false), (0, 0, 0, false)]
+        {
             s.info = Some(ServerInfo {
                 players,
                 bots,
@@ -14882,6 +15170,7 @@ mod tests {
         );
         assert_eq!(r.players_text(), "3 / 16");
         assert_eq!(r.addons_short(), "SMod v1.12");
+        assert_eq!(r.ranking().0, "None");
         assert_eq!(r.limits(), "None");
         assert_eq!(r.ping_text(), "Timeout (4d 08h)");
         assert_eq!(
@@ -14918,6 +15207,35 @@ mod tests {
     }
 
     #[test]
+    fn ranking_shows_hlstatsx_and_gamewe() {
+        let (notifier, _events) = Notifier::new(egui::Context::default());
+        let address = ServerAddress::parse("203.0.113.10:27015").unwrap();
+        let mut s = Server::new(1, address.clone(), &notifier);
+        let rule = |k: &str, v: &str| Rule {
+            key: k.into(),
+            value: v.into(),
+        };
+        s.rules = vec![rule("gamewe_plugin_version", "1.4.0")];
+        assert_eq!(
+            s.ranking(),
+            ("gameWE v1.4.0".into(), "gameWE v1.4.0".into())
+        );
+        s.rules.push(rule("hlxce_version", "1.7.0"));
+        assert_eq!(
+            s.ranking(),
+            (
+                "HLX:CE v1.7.0, gameWE v1.4.0".into(),
+                "HLstatsX:CE v1.7.0, gameWE v1.4.0".into()
+            )
+        );
+        // The rule is saved with the server, so the column survives a restart.
+        let saved = OpenHlswApp::saved_server(&s);
+        let mut r = Server::new(2, address, &notifier);
+        r.restore_last_known(&saved);
+        assert_eq!(r.ranking().0, "HLX:CE v1.7.0, gameWE v1.4.0");
+    }
+
+    #[test]
     fn reads_last_seen_written_by_older_versions() {
         // Older versions saved "Last Seen" with chrono's to_rfc3339 (nanoseconds, offset).
         let t: jiff::Timestamp = "2026-11-27T11:56:21.123456789+01:00".parse().unwrap();
@@ -14934,7 +15252,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            (c.time.strftime("%Y-%m-%d %H:%M:%S").to_string().as_str(), c.name.as_str(), c.team.as_str()),
+            (
+                c.time.strftime("%Y-%m-%d %H:%M:%S").to_string().as_str(),
+                c.name.as_str(),
+                c.team.as_str()
+            ),
             ("2026-10-18 19:22:33", "B<o>b", "CT")
         );
         assert!(c.team_only);
@@ -15157,10 +15479,23 @@ mod tests {
     fn console_window_split_stays_sane() {
         let rect = |h: f32| egui::Rect::from_min_size(egui::pos2(6.0, 6.0), egui::vec2(500.0, h));
         for h in [0.0, 1.0, 5.0, 7.0, 8.0, 50.0, 300.0, 4000.0, -20.0] {
-            for split in [0.0, 0.2, 0.75, 0.9, 1.0, -3.0, 50.0, f32::NAN, f32::INFINITY] {
+            for split in [
+                0.0,
+                0.2,
+                0.75,
+                0.9,
+                1.0,
+                -3.0,
+                50.0,
+                f32::NAN,
+                f32::INFINITY,
+            ] {
                 let (console, divider, chat) = split_console_window(rect(h), split);
                 for r in [console, divider, chat] {
-                    assert!(r.min.y.is_finite() && r.max.y.is_finite(), "h {h} split {split}");
+                    assert!(
+                        r.min.y.is_finite() && r.max.y.is_finite(),
+                        "h {h} split {split}"
+                    );
                     assert!(r.height() >= 0.0, "h {h} split {split}: {r:?}");
                 }
                 assert_eq!(console.max.y, divider.min.y);
@@ -15169,7 +15504,10 @@ mod tests {
         }
         // 3/4 console by default, the divider in between.
         let (console, divider, chat) = split_console_window(rect(407.0), 0.75);
-        assert_eq!((console.height(), divider.height(), chat.height()), (300.0, 7.0, 100.0));
+        assert_eq!(
+            (console.height(), divider.height(), chat.height()),
+            (300.0, 7.0, 100.0)
+        );
         // Dragging is limited to 20–90 %, also beyond the window edges.
         assert_eq!(split_from_pointer(rect(407.0), -1000.0), 0.2);
         assert_eq!(split_from_pointer(rect(407.0), 1000.0), 0.9);
@@ -15205,4 +15543,3 @@ mod tests {
         assert_eq!(listed, locked, "run tools/gen-dependency-licenses.py");
     }
 }
-

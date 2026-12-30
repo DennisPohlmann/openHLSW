@@ -430,7 +430,10 @@ pub fn apply(ctx: &egui::Context, theme: Theme) {
             active_handle_opacity: 0.35,
             interact_handle_opacity: 0.55,
             // egui fades the first and last row of every scroll area; it read as a blur.
-            fade: egui::style::ScrollFadeStyle { strength: 0.0, ..Default::default() },
+            fade: egui::style::ScrollFadeStyle {
+                strength: 0.0,
+                ..Default::default()
+            },
             ..egui::style::ScrollStyle::floating()
         };
     });
@@ -624,7 +627,10 @@ impl UiFont {
             return Some(data);
         }
         let paths: &[&str] = if cfg!(windows) {
-            &["C:\\Windows\\Fonts\\segoeuib.ttf", "C:\\Windows\\Fonts\\tahomabd.ttf"]
+            &[
+                "C:\\Windows\\Fonts\\segoeuib.ttf",
+                "C:\\Windows\\Fonts\\tahomabd.ttf",
+            ]
         } else if cfg!(target_os = "macos") {
             &[]
         } else {
@@ -646,15 +652,13 @@ impl UiFont {
 
     /// This font, otherwise the system font, otherwise any installed font.
     fn data_or_fallback(&self) -> Option<FontData> {
-        self.data()
-            .or_else(|| UiFont::system().data())
-            .or_else(|| {
-                scanned_fonts().iter().find_map(|f| {
-                    let mut data = FontData::from_owned(std::fs::read(&f.path).ok()?);
-                    data.index = f.index;
-                    Some(data)
-                })
+        self.data().or_else(|| UiFont::system().data()).or_else(|| {
+            scanned_fonts().iter().find_map(|f| {
+                let mut data = FontData::from_owned(std::fs::read(&f.path).ok()?);
+                data.index = f.index;
+                Some(data)
             })
+        })
     }
 }
 
@@ -815,8 +819,11 @@ fn scanned_fonts() -> &'static [SystemFont] {
             if family.is_empty() || family.starts_with('.') {
                 continue;
             }
-            let shape = if face.style == fontdb::Style::Normal { 0 } else { 1000 }
-                + (face.stretch.to_number() as i32 - 5).unsigned_abs() * 100;
+            let shape = if face.style == fontdb::Style::Normal {
+                0
+            } else {
+                1000
+            } + (face.stretch.to_number() as i32 - 5).unsigned_abs() * 100;
             let score = u32::from(face.weight.0.abs_diff(400)) + shape;
             let key = family.to_lowercase();
             if face.weight.0 >= 600 {
@@ -970,7 +977,10 @@ pub fn font_preview(
     let mut cache = PREVIEWS.lock().unwrap_or_else(|e| e.into_inner());
     let cache = cache.get_or_insert_with(Default::default);
     if let Some(entry) = cache.get(&key) {
-        return entry.as_ref().map(|p| (p.texture.id(), p.size)).ok_or(false);
+        return entry
+            .as_ref()
+            .map(|p| (p.texture.id(), p.size))
+            .ok_or(false);
     }
     if *budget == 0 {
         return Err(true);
@@ -980,15 +990,18 @@ pub fn font_preview(
         .data()
         .and_then(|data| rasterize(&data, text, size * ppp))
         .map(|image| {
-        let size = egui::vec2(image.size[0] as f32, image.size[1] as f32) / ppp;
-        let texture = ctx.load_texture(
-            format!("font-preview-{}", font.0),
-            image,
-            egui::TextureOptions::LINEAR,
-        );
-        Preview { texture, size }
-    });
-    let result = preview.as_ref().map(|p| (p.texture.id(), p.size)).ok_or(false);
+            let size = egui::vec2(image.size[0] as f32, image.size[1] as f32) / ppp;
+            let texture = ctx.load_texture(
+                format!("font-preview-{}", font.0),
+                image,
+                egui::TextureOptions::LINEAR,
+            );
+            Preview { texture, size }
+        });
+    let result = preview
+        .as_ref()
+        .map(|p| (p.texture.id(), p.size))
+        .ok_or(false);
     cache.insert(key, preview);
     result
 }
@@ -1098,11 +1111,17 @@ fn fontconfig_file(pattern: &str) -> Option<FontData> {
     let mut lines = text.lines();
     let path = lines.next()?.trim();
     let lower = path.to_ascii_lowercase();
-    if ![".ttf", ".otf", ".ttc", ".otc"].iter().any(|e| lower.ends_with(e)) {
+    if ![".ttf", ".otf", ".ttc", ".otc"]
+        .iter()
+        .any(|e| lower.ends_with(e))
+    {
         return None;
     }
     let mut data = FontData::from_owned(std::fs::read(path).ok()?);
-    data.index = lines.next().and_then(|i| i.trim().parse().ok()).unwrap_or(0);
+    data.index = lines
+        .next()
+        .and_then(|i| i.trim().parse().ok())
+        .unwrap_or(0);
     Some(data)
 }
 
@@ -1159,7 +1178,9 @@ pub fn install_fonts(ctx: &egui::Context, font: &UiFont) {
         fonts.font_data.insert("ui".to_owned(), crisp(data).into());
     }
     if let Some(data) = monospace {
-        fonts.font_data.insert("mono".to_owned(), crisp(data).into());
+        fonts
+            .font_data
+            .insert("mono".to_owned(), crisp(data).into());
     }
     let first = |fonts: &mut FontDefinitions, family: FontFamily, name: &str| {
         fonts
@@ -1175,12 +1196,17 @@ pub fn install_fonts(ctx: &egui::Context, font: &UiFont) {
         first(&mut fonts, FontFamily::Monospace, "mono");
     }
     // Bold text (server name in the info panel): the font's bold face, else the font itself.
-    let bold_data = font
-        .bold_data()
-        .or_else(|| font.data().is_none().then(|| UiFont::system().bold_data()).flatten());
+    let bold_data = font.bold_data().or_else(|| {
+        font.data()
+            .is_none()
+            .then(|| UiFont::system().bold_data())
+            .flatten()
+    });
     let mut bold_family = Vec::new();
     if let Some(data) = bold_data {
-        fonts.font_data.insert("ui-bold".to_owned(), crisp(data).into());
+        fonts
+            .font_data
+            .insert("ui-bold".to_owned(), crisp(data).into());
         bold_family.push("ui-bold".to_owned());
     }
     bold_family.extend(
@@ -1322,7 +1348,12 @@ mod tests {
         let points = [0x41, 0x42, 0x43, 0x61, 0xA000, 0xA001, 0xA48C];
         assert_eq!(
             code_point_ranges(points.into_iter()),
-            vec![(0x41, 0x43), (0x61, 0x61), (0xA000, 0xA001), (0xA48C, 0xA48C)]
+            vec![
+                (0x41, 0x43),
+                (0x61, 0x61),
+                (0xA000, 0xA001),
+                (0xA48C, 0xA48C)
+            ]
         );
     }
 

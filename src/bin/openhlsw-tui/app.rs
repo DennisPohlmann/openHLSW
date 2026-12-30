@@ -288,7 +288,13 @@ impl Server {
             Some(list) if list.is_empty() => "None".into(),
             Some(list) => list
                 .into_iter()
-                .map(|t| if long && t == "VAC" { "Valve Anti-Cheat" } else { t })
+                .map(|t| {
+                    if long && t == "VAC" {
+                        "Valve Anti-Cheat"
+                    } else {
+                        t
+                    }
+                })
                 .collect::<Vec<_>>()
                 .join(", "),
         }

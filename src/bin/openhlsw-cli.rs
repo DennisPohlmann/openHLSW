@@ -133,7 +133,12 @@ fn main() -> ExitCode {
         Ok(players) => {
             println!("players ({}):", players.len());
             for p in players {
-                println!("  {:<32} {:>5} {:>8.0}s", clean(&p.name), p.score, p.duration);
+                println!(
+                    "  {:<32} {:>5} {:>8.0}s",
+                    clean(&p.name),
+                    p.score,
+                    p.duration
+                );
             }
         }
         Err(e) => eprintln!("players: {}", clean(&e.to_string())),

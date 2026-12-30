@@ -29,9 +29,12 @@ pub fn package_managed() -> bool {
     *MANAGED.get_or_init(|| {
         cfg!(target_os = "linux")
             && std::env::current_exe().is_ok_and(|e| e == Path::new("/usr/bin/openhlsw"))
-            && ["/etc/apt/sources.list.d/openhlsw.list", "/etc/yum.repos.d/openhlsw.repo"]
-                .iter()
-                .any(|p| Path::new(p).exists())
+            && [
+                "/etc/apt/sources.list.d/openhlsw.list",
+                "/etc/yum.repos.d/openhlsw.repo",
+            ]
+            .iter()
+            .any(|p| Path::new(p).exists())
     })
 }
 

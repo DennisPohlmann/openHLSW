@@ -138,7 +138,10 @@ pub fn environment_from(platform: &str) -> u8 {
         b'n'
     } else if p.contains("android") {
         b'a'
-    } else if p.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == "ios") {
+    } else if p
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|w| w == "ios")
+    {
         // a whole word only: "ios" is part of other words
         b'i'
     } else if p.contains("win") {

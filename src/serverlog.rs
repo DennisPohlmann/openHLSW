@@ -325,7 +325,10 @@ pub fn parse_log_stamp(line: &str) -> Option<(jiff::civil::DateTime, &str)> {
 pub fn parse_chat_line(line: &str) -> Option<ChatLine> {
     let (time, rest) = match parse_log_stamp(line) {
         Some(stamped) => stamped,
-        None => (jiff::ZonedDateTime::now().datetime(), line.split_once(": ")?.1),
+        None => (
+            jiff::ZonedDateTime::now().datetime(),
+            line.split_once(": ")?.1,
+        ),
     };
     // HLDS logs `rcon say` as: Server say "text"
     if let Some(text) = rest.strip_prefix("Server say \"") {
@@ -367,7 +370,10 @@ pub fn parse_chat_line(line: &str) -> Option<ChatLine> {
 /// keep our own message from being recognised in the log and show it twice.
 fn quoted_text(text: &str) -> String {
     let text = text.trim_end();
-    text.strip_suffix('"').unwrap_or(text).trim_end().to_string()
+    text.strip_suffix('"')
+        .unwrap_or(text)
+        .trim_end()
+        .to_string()
 }
 
 /// HLDS logs every RCON command with its password: `Rcon: "rcon <challenge> "<password>"

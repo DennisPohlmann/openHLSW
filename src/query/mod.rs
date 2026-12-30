@@ -879,7 +879,15 @@ mod tests {
         let (c, u) = (TreeRow::Channel, TreeRow::Player);
         assert_eq!(
             channel_tree(&channels, &players),
-            [(0, u(1)), (0, u(3)), (0, c(0)), (1, u(2)), (1, c(2)), (2, u(0)), (0, c(1))]
+            [
+                (0, u(1)),
+                (0, u(3)),
+                (0, c(0)),
+                (1, u(2)),
+                (1, c(2)),
+                (2, u(0)),
+                (0, c(1))
+            ]
         );
         // Duplicate ids must not repeat a channel forever.
         let dup = [ch(1, 0, "A"), ch(1, 1, "A again")];

@@ -174,8 +174,6 @@ impl ServerFilter {
         }
         true
     }
-
-
 }
 
 #[cfg(test)]

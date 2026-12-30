@@ -2024,6 +2024,9 @@ mod tests {
             .collect();
         listed.sort_unstable();
         files.sort_unstable();
-        assert_eq!(listed, files, "assets/games/ICONS.tsv must list every icon once");
+        assert_eq!(
+            listed, files,
+            "assets/games/ICONS.tsv must list every icon once"
+        );
     }
 }

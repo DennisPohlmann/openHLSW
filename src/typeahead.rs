@@ -175,7 +175,10 @@ mod keys {
         };
         for frame in 0..6 {
             let mut input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    pos2(0.0, 0.0),
+                    vec2(800.0, 600.0),
+                )),
                 ..Default::default()
             };
             let p = pos2(20.0, 10.0);

@@ -209,7 +209,11 @@ mod tests {
     /// The "game not recognized" icon has its file, so the key keeps its place in the list.
     #[test]
     fn unknown_icon_exists() {
-        let file = format!("{}/assets/games/GameType_{}.ico", env!("CARGO_MANIFEST_DIR"), super::UNKNOWN);
+        let file = format!(
+            "{}/assets/games/GameType_{}.ico",
+            env!("CARGO_MANIFEST_DIR"),
+            super::UNKNOWN
+        );
         assert!(std::path::Path::new(&file).exists(), "no {file}");
     }
 

@@ -3,9 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use eframe::egui::{
-    self, Button, Checkbox, DragValue, Label, RichText, Sense, TextEdit, Ui,
-};
+use eframe::egui::{self, Button, Checkbox, DragValue, Label, RichText, Sense, TextEdit, Ui};
 use egui_extras::Column;
 use serde::{Deserialize, Serialize};
 
@@ -1083,8 +1081,7 @@ impl SettingsDialog {
             }
             if ui
                 .add(
-                    Button::new(RichText::new(tr!("OK")).strong())
-                        .min_size(egui::vec2(75.0, 22.0)),
+                    Button::new(RichText::new(tr!("OK")).strong()).min_size(egui::vec2(75.0, 22.0)),
                 )
                 .clicked()
             {
@@ -1446,7 +1443,9 @@ impl SettingsDialog {
                 }
             }));
                 ui.label(tr!("Port the server log is received on (Get Log). Must be forwarded for Get Log (Internet)."));
-                ui.label(tr!("Without a fixed port openHLSW listens on a free port chosen at start."));
+                ui.label(tr!(
+                    "Without a fixed port openHLSW listens on a free port chosen at start."
+                ));
                 ui.label(tr!("Counter-Strike 2 sends its log over HTTP: it arrives on the same port number over TCP (forwarded via UPnP too)."));
                 if let Some(msg) = port_test.as_ref() {
                     ui.label(RichText::new(msg).color(p.link));
@@ -1485,20 +1484,25 @@ impl SettingsDialog {
     fn mcp(&mut self, ui: &mut Ui, p: &Palette) {
         let d = &mut self.draft;
         let width = ui.available_width() - 20.0;
-        group_box(ui, p, tr!("MCP server (Model Context Protocol)"), width, |ui| {
-            ui.label(tr!(
+        group_box(
+            ui,
+            p,
+            tr!("MCP server (Model Context Protocol)"),
+            width,
+            |ui| {
+                ui.label(tr!(
                 "Lets AI clients such as Claude read the server list, server details, players and rules."
             ));
-            ui.add_space(4.0);
-            if ui
-                .checkbox(&mut d.mcp_enabled, tr!("Enable MCP server"))
-                .changed()
-                && d.mcp_enabled
-                && d.mcp_token.is_empty()
-            {
-                d.mcp_token = openhlsw::httplog::new_token();
-            }
-            ui.add_enabled_ui(d.mcp_enabled, |ui| {
+                ui.add_space(4.0);
+                if ui
+                    .checkbox(&mut d.mcp_enabled, tr!("Enable MCP server"))
+                    .changed()
+                    && d.mcp_enabled
+                    && d.mcp_token.is_empty()
+                {
+                    d.mcp_token = openhlsw::httplog::new_token();
+                }
+                ui.add_enabled_ui(d.mcp_enabled, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(tr!("TCP Port:"));
                     ui.add(DragValue::new(&mut d.mcp_port).range(1024..=65535));
@@ -1511,11 +1515,12 @@ impl SettingsDialog {
                     .color(p.weak_text),
                 );
             });
-            if let Some(msg) = self.mcp_status.as_ref() {
-                ui.add_space(4.0);
-                ui.label(RichText::new(msg).color(p.link));
-            }
-        });
+                if let Some(msg) = self.mcp_status.as_ref() {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(msg).color(p.link));
+                }
+            },
+        );
         group_box(ui, p, tr!("Access"), width, |ui| {
             ui.add_enabled_ui(d.mcp_enabled, |ui| {
                 let url = openhlsw::mcp::url(d.mcp_port);
@@ -1615,9 +1620,7 @@ impl SettingsDialog {
                     ui.label(tr!("Update interval"));
                     ui.add(
                         DragValue::new(&mut d.refresh_interval)
-                            .range(
-                                (1.0 / d.max_queries_per_sec.max(0.1)).clamp(0.1, 10.0)..=3600.0,
-                            )
+                            .range((1.0 / d.max_queries_per_sec.max(0.1)).clamp(0.1, 10.0)..=3600.0)
                             .speed(0.05)
                             .max_decimals(2),
                     );
@@ -1649,8 +1652,11 @@ impl SettingsDialog {
                 &mut d.keep_order_on_hover,
                 tr!("Only change server list order if mouse cursor is out of server list"),
             );
-            ui.checkbox(&mut d.connect_on_double_click, tr!("Connect on double click"))
-                .on_hover_text(tr!("Double click on a server in the server list joins it"));
+            ui.checkbox(
+                &mut d.connect_on_double_click,
+                tr!("Connect on double click"),
+            )
+            .on_hover_text(tr!("Double click on a server in the server list joins it"));
             ui.checkbox(
                 &mut d.geo_lookup,
                 tr!("Show server location and provider (looks up server IPs at ip-api.com)"),
@@ -1709,7 +1715,8 @@ impl SettingsDialog {
                         Some(fonts) => font_list(ui, &mut d.font, fonts),
                         None => {
                             ui.label(RichText::new(tr!("Loading fonts…")).color(p.weak_text));
-                            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+                            ui.ctx()
+                                .request_repaint_after(std::time::Duration::from_millis(200));
                         }
                     });
                 ui.add_space(12.0);
@@ -1789,10 +1796,8 @@ fn font_list(ui: &mut Ui, current: &mut UiFont, fonts: Vec<UiFont>) {
                 Ok((texture, size)) => {
                     // Fonts with very tall letters are scaled down to the row.
                     let size = size * (rect.height() / size.y).min(1.0);
-                    let image = egui::Rect::from_min_size(
-                        egui::pos2(left.x, left.y - size.y / 2.0),
-                        size,
-                    );
+                    let image =
+                        egui::Rect::from_min_size(egui::pos2(left.x, left.y - size.y / 2.0), size);
                     ui.painter().with_clip_rect(rect).image(
                         texture,
                         image,
@@ -1903,10 +1908,18 @@ mod tests {
             if let Some(picker) = crate::games::GAMES.iter().find(|p| p.name == g.name) {
                 assert_eq!(icon, picker.icon, "{}", g.name);
             } else {
-                assert!(g.app_id.is_some(), "{} is neither in the picker nor a Steam game", g.name);
+                assert!(
+                    g.app_id.is_some(),
+                    "{} is neither in the picker nor a Steam game",
+                    g.name
+                );
             }
             let file = format!("{dir}/GameType_{icon}.ico");
-            assert!(std::path::Path::new(&file).exists(), "{}: no {file}", g.name);
+            assert!(
+                std::path::Path::new(&file).exists(),
+                "{}: no {file}",
+                g.name
+            );
         }
     }
 
@@ -1947,7 +1960,10 @@ mod tests {
                 too_big.push((tab, used));
             }
         }
-        assert!(too_big.is_empty(), "the window has {inner:?}, too small for {too_big:?}");
+        assert!(
+            too_big.is_empty(),
+            "the window has {inner:?}, too small for {too_big:?}"
+        );
     }
 
     #[test]

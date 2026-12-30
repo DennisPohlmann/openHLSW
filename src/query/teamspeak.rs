@@ -184,8 +184,12 @@ pub fn query_ts3(
     let rtt = start.elapsed();
     let info = ts3_command(&mut s, &mut buf, "serverinfo")?;
     // More switches, not more commands: ServerQuery's flood protection counts commands.
-    let clients = ts3_command(&mut s, &mut buf, "clientlist -country -times -away -voice -info")
-        .unwrap_or_default();
+    let clients = ts3_command(
+        &mut s,
+        &mut buf,
+        "clientlist -country -times -away -voice -info",
+    )
+    .unwrap_or_default();
     let list = if channels {
         ts3_command(&mut s, &mut buf, "channellist").unwrap_or_default()
     } else {
@@ -427,7 +431,10 @@ mod tests {
         let cl = "id\tcodec\tparent\torder\tmaxusers\tname\tflags\tpassword\ttopic\r\n1\t1\t-1\t0\t0\t\"Lobby\"\tR\t0\t\"\"\r\n2\t1\t1\t0\t0\t\"Games\"\tR\t0\t\"\"";
         let s = parse_ts2(si, pl, cl);
         assert_eq!(s.players[1].channel, Some(1));
-        assert_eq!(s.players[0].details, [("Idle".to_string(), "00:01:30".to_string())]);
+        assert_eq!(
+            s.players[0].details,
+            [("Idle".to_string(), "00:01:30".to_string())]
+        );
         assert!(s.players[1].details.is_empty());
         assert_eq!(
             s.channels[1],
@@ -467,7 +474,10 @@ mod tests {
         let ch = "cid=1 pid=0 channel_order=0 channel_name=Default\\sChannel total_clients=2|cid=2 pid=1 channel_order=0 channel_name=AFK total_clients=1";
         let s = parse_ts3(info, cl, ch, 0);
         assert_eq!(s.players[1].channel, Some(2));
-        assert_eq!((s.players[0].country.as_str(), s.players[1].country.as_str()), ("de", ""));
+        assert_eq!(
+            (s.players[0].country.as_str(), s.players[1].country.as_str()),
+            ("de", "")
+        );
         assert_eq!(country_code("<b>"), "");
         let alice = &parse_ts3(info, cl, ch, 1060).players[0];
         assert_eq!(alice.duration, 60.0);

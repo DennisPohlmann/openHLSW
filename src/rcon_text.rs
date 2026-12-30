@@ -387,7 +387,10 @@ mod tests {
         let text = "---------players--------\n  id     time ping loss      state   rate adr name\n65535 [NoChan]    0    0 challenging      0unknown ''\n    2    05:23   45    0     active 786432 5.6.7.8:27005 'Ann'\n    3  1:00:01   12    0     active 786432 5.6.7.9:27005 'Bob'\n";
         let p = players_from_status(&parse_status_players(text));
         assert_eq!(p.len(), 2);
-        assert_eq!((p[0].index, p[0].name.as_str(), p[0].ping), (1, "Ann", Some(45)));
+        assert_eq!(
+            (p[0].index, p[0].name.as_str(), p[0].ping),
+            (1, "Ann", Some(45))
+        );
         assert_eq!(p[0].duration, 323.0);
         assert_eq!(p[1].duration, 3601.0);
         assert_eq!(parse_connected("BOT"), 0.0);

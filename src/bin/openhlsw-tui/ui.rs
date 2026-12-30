@@ -417,10 +417,7 @@ fn draw_details(f: &mut Frame, app: &App, area: Rect) {
                 plain(if ff == "0" { "No" } else { "Yes" }.into()),
             ));
         }
-        rows.push((
-            "Server Type",
-            plain(i.kind_name()),
-        ));
+        rows.push(("Server Type", plain(i.kind_name())));
         rows.push(("Version", plain(i.version.clone())));
         let addons = s.addons();
         if !addons.is_empty() {
@@ -1409,4 +1406,3 @@ mod tests {
         assert_eq!(super::flag("d1"), "");
     }
 }
-

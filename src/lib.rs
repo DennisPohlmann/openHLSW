@@ -56,7 +56,13 @@ pub fn anticheat_tools<'a>(
     if gamespy {
         return rule("bf2_anticheat")
             .or_else(|| rule("bf2142_anticheat"))
-            .map(|v| if v == "1" { vec!["PunkBuster"] } else { Vec::new() });
+            .map(|v| {
+                if v == "1" {
+                    vec!["PunkBuster"]
+                } else {
+                    Vec::new()
+                }
+            });
     }
     const PLUGINS: [(&str, &str); 4] = [
         ("hlg_version", "HLGuard"),
@@ -117,10 +123,26 @@ mod tests {
             move |k: &str| list.iter().find(|(key, _)| *key == k).map(|(_, v)| *v)
         };
         // The Battlefield 2 server from the bug: PunkBuster, not "None".
-        assert_eq!(anticheat_tools(false, true, rules(&[("bf2_anticheat", "1")])), Some(vec!["PunkBuster"]));
-        assert_eq!(anticheat_tools(false, true, rules(&[("bf2_anticheat", "0")])), Some(vec![]));
+        assert_eq!(
+            anticheat_tools(false, true, rules(&[("bf2_anticheat", "1")])),
+            Some(vec!["PunkBuster"])
+        );
+        assert_eq!(
+            anticheat_tools(false, true, rules(&[("bf2_anticheat", "0")])),
+            Some(vec![])
+        );
         assert_eq!(anticheat_tools(false, true, rules(&[])), None);
-        assert_eq!(anticheat_tools(true, false, rules(&[("smac_version", "0.8")])), Some(vec!["VAC", "SMAC"]));
-        assert_eq!(anticheat_tools(false, false, rules(&[("__sxei", "1"), ("sxei_version", "2")])), Some(vec!["sXe Injected"]));
+        assert_eq!(
+            anticheat_tools(true, false, rules(&[("smac_version", "0.8")])),
+            Some(vec!["VAC", "SMAC"])
+        );
+        assert_eq!(
+            anticheat_tools(
+                false,
+                false,
+                rules(&[("__sxei", "1"), ("sxei_version", "2")])
+            ),
+            Some(vec!["sXe Injected"])
+        );
     }
 }

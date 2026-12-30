@@ -405,8 +405,7 @@ mod tests {
         ))
     }
 
-    const OK: &str =
-        "Host: 127.0.0.1:48700\r\nAuthorization: Bearer test-token-not-a-secret\r\n";
+    const OK: &str = "Host: 127.0.0.1:48700\r\nAuthorization: Bearer test-token-not-a-secret\r\n";
 
     #[test]
     fn answers_initialize_and_tools() {

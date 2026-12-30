@@ -4,8 +4,7 @@
 //! the normal icons in the first row and the greyed-out ones in the second.
 
 use eframe::egui::{
-    self, Color32, Rect, Response, Sense, Stroke, StrokeKind, TextureHandle, Ui,
-    emath::GuiRounding,
+    self, Color32, Rect, Response, Sense, Stroke, StrokeKind, TextureHandle, Ui, emath::GuiRounding,
 };
 
 const STRIP_16: &[u8] = include_bytes!("../assets/toolbar/toolbar-16.png");
@@ -74,7 +73,11 @@ impl ToolbarIcons {
     ) -> Response {
         // 22×22 screen pixels like HLSW (44 on high-DPI screens), at every text size.
         let ppp = ui.pixels_per_point();
-        let px = if ppp >= 1.5 && self.large.is_some() { 44.0 } else { 22.0 };
+        let px = if ppp >= 1.5 && self.large.is_some() {
+            44.0
+        } else {
+            22.0
+        };
         let (rect, response) = ui.allocate_exact_size(egui::vec2(px, px) / ppp, Sense::click());
         let response = if enabled {
             response

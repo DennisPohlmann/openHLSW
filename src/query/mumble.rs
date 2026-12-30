@@ -173,7 +173,11 @@ mod tests {
             ("Games", 1)
         );
         assert_eq!(s.players[1].channel, Some(2));
-        let names: Vec<&str> = s.players[1].details.iter().map(|(l, _)| l.as_str()).collect();
+        let names: Vec<&str> = s.players[1]
+            .details
+            .iter()
+            .map(|(l, _)| l.as_str())
+            .collect();
         assert_eq!(names, ["Idle", "Microphone muted", "Platform", "Version"]);
         assert!(s.players[0].details.is_empty());
     }
