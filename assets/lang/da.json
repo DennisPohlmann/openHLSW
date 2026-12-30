@@ -659,6 +659,8 @@
  "same as the game port": "samme som spilporten",
  "Enter the host name or IP address of the server": "Indtast serverens værtsnavn eller IP-adresse",
  "Enter the query port of the server": "Indtast serverens forespørgselsport",
+ "The game port must be a number from 1 to 65535": "Spilporten skal være et tal fra 1 til 65535",
+ "The query port must be a number from 1 to 65535": "Forespørgselsporten skal være et tal fra 1 til 65535",
  "1. Game": "1. Spil",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Spillet bestemmer, hvordan openHLSW spørger serveren, og hvilke felter nedenfor du skal bruge. Skriv for at søge, piletasterne skifter spil.",
  "2. Address": "2. Adresse",

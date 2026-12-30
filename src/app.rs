@@ -1997,10 +1997,36 @@ impl NewServerDraft {
             .is_some_and(|g| g.protocol == Protocol::GameSpy2 && g.query_port(1).is_none())
     }
 
+    /// Removes blanks, keeps only digits in the ports and moves a port typed with the host
+    /// (`ip:port`, `ip:port:queryport`, `[v6]:port`, steam://connect/…) into the port fields.
+    /// `typing`: the host field has focus and got one character, so "1.2.3.4:2" waits for
+    /// the rest of the port; a paste or leaving the field moves it.
+    fn tidy(&mut self, typing: bool) {
+        self.host.retain(|c| !c.is_whitespace());
+        self.port.retain(|c| c.is_ascii_digit());
+        self.query_port.retain(|c| c.is_ascii_digit());
+        if typing {
+            return;
+        }
+        // A bare IPv6 address parses to itself and stays as it is.
+        if let Some(a) = ServerAddress::parse(&self.host).filter(|a| a.host != self.host) {
+            if has_port(&self.host) {
+                self.port = a.port.to_string();
+                self.query_port = a.query_port.map_or(String::new(), |q| q.to_string());
+            }
+            self.host = a.host;
+        }
+    }
+
     fn error(&self) -> Option<String> {
         let input = self.address_input();
+        let bad_port = |p: &str| !p.is_empty() && p.parse::<u16>().map_or(true, |p| p == 0);
         if self.host.trim().is_empty() {
             Some(tr!("Enter the host name or IP address of the server").into())
+        } else if bad_port(self.port.trim()) {
+            Some(tr!("The game port must be a number from 1 to 65535").into())
+        } else if bad_port(self.query_port.trim()) {
+            Some(tr!("The query port must be a number from 1 to 65535").into())
         } else if self.needs_query_port() && self.query_port.trim().is_empty() {
             Some(tr!("Enter the query port of the server").into())
         } else if ServerAddress::parse(&input).is_none() {
@@ -7554,6 +7580,7 @@ impl OpenHlswApp {
                                 .on_disabled_hover_text(no_rcon);
                                 ui.end_row();
                             });
+                        draft.address.retain(|c| !c.is_whitespace());
                         let valid = ServerAddress::parse(&draft.address).is_some();
                         if !valid {
                             ui.colored_label(
@@ -12857,7 +12884,7 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
                 .hint_text(hint)
                 .desired_width(FORM_FIELD),
         )
-        .with_edit_menu();
+        .with_edit_menu()
     };
 
     group_box(ui, &p, tr!("1. Game"), width, |ui| {
@@ -12882,9 +12909,12 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
         game_facts(ui, d.game);
     });
     group_box(ui, &p, tr!("2. Address"), width, |ui| {
+        let before = d.host.chars().count();
+        let mut focused = false;
         row(ui, tr!("Host or IP:"), Some(true), &mut |ui| {
-            field(ui, &mut d.host, "203.0.113.10")
+            focused = field(ui, &mut d.host, "203.0.113.10").has_focus();
         });
+        let typing = focused && d.host.chars().count() <= before + 1;
         note(
             ui,
             tr!("Host name or IP address of the server, e.g. 203.0.113.10 or play.example.org."),
@@ -12895,7 +12925,7 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
             .filter(|&p| p > 0)
             .unwrap_or(openhlsw::address::DEFAULT_PORT);
         row(ui, tr!("Game port:"), Some(false), &mut |ui| {
-            field(ui, &mut d.port, &default_port.to_string())
+            field(ui, &mut d.port, &default_port.to_string());
         });
         note(
             ui,
@@ -12911,7 +12941,7 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
             let required = d.needs_query_port();
             let hint = query.map_or(String::new(), |p| p.to_string());
             row(ui, tr!("Query port:"), Some(required), &mut |ui| {
-                field(ui, &mut d.query_port, &hint)
+                field(ui, &mut d.query_port, &hint);
             });
             let text = match (d.game, query) {
                 (None, _) => tr!("Only for servers that answer on a port of their own (GameSpy 2/3, e.g. Battlefield 2). Such servers have no RCON in openHLSW.").to_string(),
@@ -12920,6 +12950,7 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
             };
             note(ui, &text);
         }
+        d.tidy(typing);
     });
     group_box(ui, &p, tr!("3. RCON (remote console)"), width, |ui| {
         if d.rcon() {
@@ -12995,11 +13026,11 @@ fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons
     });
     group_box(ui, &p, tr!("4. More"), width, |ui| {
         row(ui, tr!("Comment:"), Some(false), &mut |ui| {
-            field(ui, &mut d.comment, "")
+            field(ui, &mut d.comment, "");
         });
         note(ui, tr!("Your own note for this server."));
         row(ui, tr!("Additional parameters:"), Some(false), &mut |ui| {
-            field(ui, &mut d.params, tr!("start parameters of the game"))
+            field(ui, &mut d.params, tr!("start parameters of the game"));
         });
         note(
             ui,
@@ -14482,6 +14513,95 @@ mod tests {
             draft(Some(bf2), "h", "", "29901").address_input(),
             format!("h:{}:29901", bf2.default_port)
         );
+    }
+
+    #[test]
+    fn new_server_tidies_fields() {
+        let tidy = |host: &str, port: &str, query: &str, typing| {
+            let mut d = NewServerDraft {
+                host: host.into(),
+                port: port.into(),
+                query_port: query.into(),
+                ..Default::default()
+            };
+            d.tidy(typing);
+            (d.host, d.port, d.query_port)
+        };
+        let t = |h: &str, p: &str, q: &str| (h.to_string(), p.to_string(), q.to_string());
+        assert_eq!(
+            tidy(" 1.2.3.4\t\n", " 270 15 ", "x29900\n", false),
+            t("1.2.3.4", "27015", "29900")
+        );
+        assert_eq!(
+            tidy("1.2.3.4:27016", "", "", false),
+            t("1.2.3.4", "27016", "")
+        );
+        assert_eq!(
+            tidy("5.9.158.136:16467:29800", "1", "", false),
+            t("5.9.158.136", "16467", "29800")
+        );
+        assert_eq!(
+            tidy("[2001:db8::1]:27016", "", "", false),
+            t("2001:db8::1", "27016", "")
+        );
+        assert_eq!(tidy("2001:db8::1", "", "", false), t("2001:db8::1", "", ""));
+        assert_eq!(tidy("fe80::1", "", "", false), t("fe80::1", "", ""));
+        assert_eq!(
+            tidy("steam://connect/play.example.org:27017/", "", "", false),
+            t("play.example.org", "27017", "")
+        );
+        assert_eq!(
+            tidy("play.example.org", "27015", "", false),
+            t("play.example.org", "27015", "")
+        );
+        // While typing, the port waits for the rest of its digits.
+        assert_eq!(tidy("1.2.3.4:2", "", "", true), t("1.2.3.4:2", "", ""));
+        let error = |port: &str| {
+            NewServerDraft {
+                host: "h".into(),
+                port: port.into(),
+                ..Default::default()
+            }
+            .error()
+        };
+        assert!(error("65535").is_none());
+        assert!(error("0").is_some() && error("65536").is_some());
+    }
+
+    /// Typing "ip:port" in the host field keeps it there; a paste moves the port at once.
+    #[test]
+    fn new_server_host_paste_moves_port() {
+        let ctx = egui::Context::default();
+        let mut d = NewServerDraft::default();
+        new_server_frame(&ctx, &mut d, vec![]);
+        // Focus the host field: the first text field below the game dropdown.
+        let found = (100..260).step_by(4).any(|y| {
+            let pos = egui::pos2(FORM_LABEL + 60.0, y as f32);
+            let click = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            new_server_frame(
+                &ctx,
+                &mut d,
+                vec![egui::Event::PointerMoved(pos), click(true)],
+            );
+            new_server_frame(&ctx, &mut d, vec![click(false)]);
+            new_server_frame(&ctx, &mut d, vec![egui::Event::Text("x".into())]);
+            let hit = d.host == "x";
+            d.list_open = false;
+            hit
+        });
+        assert!(found, "host field not found");
+        d.host.clear();
+        for c in "1.2.3.4:2".chars() {
+            new_server_frame(&ctx, &mut d, vec![egui::Event::Text(c.to_string())]);
+        }
+        assert_eq!((d.host.as_str(), d.port.as_str()), ("1.2.3.4:2", ""));
+        new_server_frame(&ctx, &mut d, vec![egui::Event::Paste("7015 ".into())]);
+        assert_eq!((d.host.as_str(), d.port.as_str()), ("1.2.3.4", "27015"));
     }
 
     #[test]

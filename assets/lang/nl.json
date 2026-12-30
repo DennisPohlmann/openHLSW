@@ -662,6 +662,8 @@
  "same as the game port": "gelijk aan de spelpoort",
  "Enter the host name or IP address of the server": "Voer de hostnaam of het IP-adres van de server in",
  "Enter the query port of the server": "Voer de querypoort van de server in",
+ "The game port must be a number from 1 to 65535": "De spelpoort moet een getal van 1 tot 65535 zijn",
+ "The query port must be a number from 1 to 65535": "De querypoort moet een getal van 1 tot 65535 zijn",
  "1. Game": "1. Spel",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Het spel bepaalt hoe openHLSW de server bevraagt en welke velden hieronder nodig zijn. Typ om te zoeken, de pijltjestoetsen wisselen het spel.",
  "2. Address": "2. Adres",

@@ -44,7 +44,9 @@ step by step: choose the game first (type to search, the arrow keys switch the g
 host, game port, query port, RCON password and options, comment and start parameters. The
 window marks every field as required or optional and shows for the chosen game how
 openHLSW queries it, which ports it uses, whether it is detected automatically and whether
-it has RCON and a server log.
+it has RCON and a server log. Blanks are removed from the address and the ports, the
+port fields take only digits (1 to 65535), and an address pasted as `ip:port` or
+`ip:gameport:queryport` fills the port fields and leaves only the host above.
 
 ## 2. Ports and the firewall of the game server
 

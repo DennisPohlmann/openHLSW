@@ -699,6 +699,8 @@
  "same as the game port": "как игровой порт",
  "Enter the host name or IP address of the server": "Введите имя хоста или IP-адрес сервера",
  "Enter the query port of the server": "Введите порт запросов сервера",
+ "The game port must be a number from 1 to 65535": "Игровой порт должен быть числом от 1 до 65535",
+ "The query port must be a number from 1 to 65535": "Порт запросов должен быть числом от 1 до 65535",
  "1. Game": "1. Игра",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Игра определяет, как openHLSW опрашивает сервер и какие поля ниже нужны. Печатайте для поиска, стрелки переключают игру.",
  "2. Address": "2. Адрес",

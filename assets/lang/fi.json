@@ -694,6 +694,8 @@
  "same as the game port": "sama kuin peliportti",
  "Enter the host name or IP address of the server": "Anna palvelimen isäntänimi tai IP-osoite",
  "Enter the query port of the server": "Anna palvelimen kyselyportti",
+ "The game port must be a number from 1 to 65535": "Peliportin on oltava luku väliltä 1–65535",
+ "The query port must be a number from 1 to 65535": "Kyselyportin on oltava luku väliltä 1–65535",
  "1. Game": "1. Peli",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Peli määrää, miten openHLSW kysyy palvelimelta ja mitä alla olevia kenttiä tarvitset. Kirjoita hakeaksesi, nuolinäppäimet vaihtavat peliä.",
  "2. Address": "2. Osoite",

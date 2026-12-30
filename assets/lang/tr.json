@@ -687,6 +687,8 @@
  "same as the game port": "oyun portuyla aynı",
  "Enter the host name or IP address of the server": "Sunucunun ana bilgisayar adını veya IP adresini girin",
  "Enter the query port of the server": "Sunucunun sorgu portunu girin",
+ "The game port must be a number from 1 to 65535": "Oyun portu 1 ile 65535 arasında bir sayı olmalı",
+ "The query port must be a number from 1 to 65535": "Sorgu portu 1 ile 65535 arasında bir sayı olmalı",
  "1. Game": "1. Oyun",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Oyun, openHLSW'nin sunucuyu nasıl sorgulayacağını ve aşağıdaki hangi alanlara ihtiyacınız olduğunu belirler. Aramak için yazın, ok tuşları oyunu değiştirir.",
  "2. Address": "2. Adres",

@@ -680,6 +680,8 @@
  "same as the game port": "stejný jako herní port",
  "Enter the host name or IP address of the server": "Zadejte název hostitele nebo IP adresu serveru",
  "Enter the query port of the server": "Zadejte dotazovací port serveru",
+ "The game port must be a number from 1 to 65535": "Herní port musí být číslo od 1 do 65535",
+ "The query port must be a number from 1 to 65535": "Dotazovací port musí být číslo od 1 do 65535",
  "1. Game": "1. Hra",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Hra určuje, jak se openHLSW dotazuje serveru a která pole níže potřebujete. Psaním hledáte, šipky mění hru.",
  "2. Address": "2. Adresa",

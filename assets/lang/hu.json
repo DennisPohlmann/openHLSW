@@ -689,6 +689,8 @@
  "same as the game port": "ugyanaz, mint a játékport",
  "Enter the host name or IP address of the server": "Add meg a szerver gazdagépnevét vagy IP-címét",
  "Enter the query port of the server": "Add meg a szerver lekérdezési portját",
+ "The game port must be a number from 1 to 65535": "A játékport 1 és 65535 közötti szám legyen",
+ "The query port must be a number from 1 to 65535": "A lekérdezési port 1 és 65535 közötti szám legyen",
  "1. Game": "1. Játék",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "A játék dönti el, hogyan kérdezi le az openHLSW a szervert, és mely mezők kellenek lent. Gépelj a kereséshez, a nyilak váltják a játékot.",
  "2. Address": "2. Cím",

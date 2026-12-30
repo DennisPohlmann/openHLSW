@@ -674,6 +674,8 @@
  "same as the game port": "samma som spelporten",
  "Enter the host name or IP address of the server": "Ange serverns värdnamn eller IP-adress",
  "Enter the query port of the server": "Ange serverns frågeport",
+ "The game port must be a number from 1 to 65535": "Spelporten måste vara ett tal från 1 till 65535",
+ "The query port must be a number from 1 to 65535": "Frågeporten måste vara ett tal från 1 till 65535",
  "1. Game": "1. Spel",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Spelet avgör hur openHLSW frågar servern och vilka fält nedan du behöver. Skriv för att söka, piltangenterna byter spel.",
  "2. Address": "2. Adress",

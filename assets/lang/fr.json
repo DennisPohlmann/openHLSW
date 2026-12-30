@@ -670,6 +670,8 @@
  "same as the game port": "comme le port de jeu",
  "Enter the host name or IP address of the server": "Saisissez le nom d'hôte ou l'adresse IP du serveur",
  "Enter the query port of the server": "Saisissez le port de requête du serveur",
+ "The game port must be a number from 1 to 65535": "Le port de jeu doit être un nombre de 1 à 65535",
+ "The query port must be a number from 1 to 65535": "Le port de requête doit être un nombre de 1 à 65535",
  "1. Game": "1. Jeu",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "Le jeu détermine comment openHLSW interroge le serveur et quels champs ci-dessous sont nécessaires. Tapez pour chercher, les flèches changent de jeu.",
  "2. Address": "2. Adresse",

@@ -699,6 +699,8 @@
  "same as the game port": "与游戏端口相同",
  "Enter the host name or IP address of the server": "请输入服务器的主机名或 IP 地址",
  "Enter the query port of the server": "请输入服务器的查询端口",
+ "The game port must be a number from 1 to 65535": "游戏端口必须是 1 到 65535 之间的数字",
+ "The query port must be a number from 1 to 65535": "查询端口必须是 1 到 65535 之间的数字",
  "1. Game": "1. 游戏",
  "The game decides how openHLSW asks the server and which fields below you need. Type to search, the arrow keys switch the game.": "游戏决定 openHLSW 如何查询服务器以及下方需要填写哪些字段。输入文字可搜索，方向键可切换游戏。",
  "2. Address": "2. 地址",
