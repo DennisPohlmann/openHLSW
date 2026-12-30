@@ -7181,14 +7181,20 @@ impl OpenHlswApp {
             .collect();
         let connect_log = &self.connect_log;
         let game_icons = self.game_icons.as_ref();
-        NativeWindow::new(("menu_dialog", title), title)
+        let window = NativeWindow::new(("menu_dialog", title), title)
             .open(&mut open)
             .collapsible(false)
             .resizable(matches!(
                 dialog,
                 Dialog::MultiInsert(_) | Dialog::ConnectLog | Dialog::ImportServers(_)
-            ))
-            .default_width(380.0)
+            ));
+        // "New server" keeps its size whatever game is chosen or searched for.
+        let window = if matches!(dialog, Dialog::NewServer(_)) {
+            window.fixed_size(NEW_SERVER_SIZE)
+        } else {
+            window.default_width(380.0)
+        };
+        window
             // Message boxes draw their own white area and button band, edge to edge.
             .margin(if matches!(
                 dialog,
@@ -7260,12 +7266,22 @@ impl OpenHlswApp {
                         close |= cancel;
                     }
                     Dialog::NewServer(draft) => {
-                        new_server_form(ui, draft, game_icons);
+                        // The form scrolls in the fixed window; below it the error line and
+                        // the buttons.
+                        let footer = 4.0 * ui.spacing().item_spacing.y + 6.0 + 22.0 + 6.0
+                            + ui.text_style_height(&TextStyle::Body);
+                        ScrollArea::vertical()
+                            .id_salt("new_server_scroll")
+                            .max_height(ui.available_height() - footer)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| new_server_form(ui, draft, game_icons));
                         let error = draft.error();
                         ui.add_space(6.0);
-                        if let Some(error) = &error {
-                            ui.colored_label(Color32::from_rgb(220, 60, 60), error);
-                        }
+                        // The line stays when there is no error, so the buttons do not move.
+                        ui.colored_label(
+                            Color32::from_rgb(220, 60, 60),
+                            error.as_deref().unwrap_or(" "),
+                        );
                         let (ok, cancel) = ok_cancel(ui);
                         if ok && error.is_none() {
                             actions.push(Action::AddFromWizard(draft.clone()));
@@ -12490,6 +12506,8 @@ fn star(ui: &mut Ui, size: f32) -> egui::Response {
 /// Width of the labels and fields in the "New server" wizard.
 const FORM_LABEL: f32 = 150.0;
 const FORM_FIELD: f32 = 330.0;
+/// Size of the "New server" window, the same for every game (inner size, in points).
+const NEW_SERVER_SIZE: [f32; 2] = [600.0, 780.0];
 
 /// The "New server" wizard: the game with what it needs, then every setting of the server.
 fn new_server_form(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
@@ -12738,33 +12756,38 @@ fn game_picker(ui: &mut Ui, d: &mut NewServerDraft, icons: Option<&GameIcons>) {
                 moved = true;
             }
             ui.separator();
-            if list.is_empty() {
-                ui.label(RichText::new(tr!("No game found")).color(ui.visuals().weak_text_color()));
-            }
             let slot = GameIcons::slot(ui);
             let row_icon = egui::IdSalt::new("picker_row_icon");
-            ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                for entry in &list {
-                    let selected = match (entry, d.game) {
-                        (Some(a), Some(b)) => std::ptr::eq(*a, b),
-                        (a, b) => a.is_none() && b.is_none(),
-                    };
-                    let label = entry.map_or(tr!("Auto detect"), |g| g.name);
-                    let r = Button::selectable(selected, (egui::Atom::custom(row_icon, slot), label))
-                        .min_size(egui::vec2(ui.available_width(), 0.0))
-                        .atom_ui(ui);
-                    if let (Some(icons), Some(g), Some(rect)) = (icons, entry, r.rect(row_icon)) {
-                        icons.paint(ui, g.icon, rect);
+            // Always the same height, however few games match the search.
+            ScrollArea::vertical()
+                .min_scrolled_height(320.0)
+                .max_height(320.0)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    if list.is_empty() {
+                        ui.label(RichText::new(tr!("No game found")).color(ui.visuals().weak_text_color()));
                     }
-                    if selected && moved {
-                        r.response.scroll_to_me(Some(Align::Center));
+                    for entry in &list {
+                        let selected = match (entry, d.game) {
+                            (Some(a), Some(b)) => std::ptr::eq(*a, b),
+                            (a, b) => a.is_none() && b.is_none(),
+                        };
+                        let label = entry.map_or(tr!("Auto detect"), |g| g.name);
+                        let r = Button::selectable(selected, (egui::Atom::custom(row_icon, slot), label))
+                            .min_size(egui::vec2(ui.available_width(), 0.0))
+                            .atom_ui(ui);
+                        if let (Some(icons), Some(g), Some(rect)) = (icons, entry, r.rect(row_icon)) {
+                            icons.paint(ui, g.icon, rect);
+                        }
+                        if selected && moved {
+                            r.response.scroll_to_me(Some(Align::Center));
+                        }
+                        if r.response.clicked() {
+                            d.game = *entry;
+                            ui.close();
+                        }
                     }
-                    if r.response.clicked() {
-                        d.game = *entry;
-                        ui.close();
-                    }
-                }
-            });
+                });
             if enter {
                 ui.close();
             }
@@ -14511,6 +14534,63 @@ mod tests {
         assert_eq!(s.change_level_cmd(true, "de_dust2"), "sm_map de_dust2");
     }
 
+    /// One frame of the "New server" form; returns the rect of the open game list.
+    fn new_server_frame(
+        ctx: &egui::Context,
+        d: &mut NewServerDraft,
+        events: Vec<egui::Event>,
+    ) -> Option<egui::Rect> {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 900.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| new_server_form(ui, d, None));
+        });
+        out.textures_delta.clear();
+        ctx.memory(|m| {
+            m.layer_ids()
+                .filter(|l| l.order == egui::Order::Foreground)
+                .filter_map(|l| m.area_rect(l.id))
+                .next()
+        })
+    }
+
+    /// Typing in the game search keeps the list open with the text, picks the first match,
+    /// and the list keeps its height however few games match.
+    #[test]
+    fn game_search_keeps_list_and_size() {
+        let ctx = egui::Context::default();
+        let mut d = NewServerDraft::default();
+        new_server_frame(&ctx, &mut d, vec![]);
+        // Click down the column of the fields until the game dropdown (the first one) opens.
+        let full = (20..120)
+            .step_by(6)
+            .find_map(|y| {
+                let pos = egui::pos2(FORM_LABEL + 60.0, y as f32);
+                let click = |pressed| egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                new_server_frame(&ctx, &mut d, vec![egui::Event::PointerMoved(pos), click(true)]);
+                new_server_frame(&ctx, &mut d, vec![click(false)]);
+                new_server_frame(&ctx, &mut d, vec![])
+            })
+            .expect("game list did not open");
+        new_server_frame(&ctx, &mut d, vec![egui::Event::Text("bat".into())]);
+        let few = new_server_frame(&ctx, &mut d, vec![]).expect("game list closed while typing");
+        assert!(d.list_open);
+        assert_eq!(d.search, "bat");
+        assert_eq!(d.game.map(|g| g.name), Some("Battalion 1944"));
+        new_server_frame(&ctx, &mut d, vec![egui::Event::Text("zzz".into())]);
+        let none = new_server_frame(&ctx, &mut d, vec![]).expect("game list closed");
+        assert_eq!(full.size(), few.size());
+        assert_eq!(full.size(), none.size());
+    }
+
     #[test]
     fn new_servers_hide_password_and_update_status() {
         // Added by hand: Server::new.
@@ -15028,3 +15108,4 @@ mod tests {
         assert_eq!(listed, locked, "run tools/gen-dependency-licenses.py");
     }
 }
+
