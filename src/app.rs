@@ -788,17 +788,17 @@ impl Server {
         });
     }
 
-    /// Key of the game icon (the chosen game's, else from the server's answer).
-    fn icon_key(&self) -> Option<&'static str> {
+    /// Key of the game icon (the chosen game's, else from the server's answer, else the
+    /// "unknown" icon while the game is not recognized: no answer yet, offline).
+    fn icon_key(&self) -> &'static str {
         if let Some(g) = self.listed_game() {
-            return Some(g.icon);
+            return g.icon;
         }
-        let i = self.info.as_ref()?;
-        Some(if i.gamespy {
-            game_icons::icon_for_gamespy(&i.folder)
-        } else {
-            game_icons::icon_for_server(i.real_app_id(), &i.folder)
-        })
+        match &self.info {
+            Some(i) if i.gamespy => game_icons::icon_for_gamespy(&i.folder),
+            Some(i) => game_icons::icon_for_server(i.real_app_id(), &i.folder),
+            None => game_icons::UNKNOWN,
+        }
     }
 
     /// Logs in with the typed password from now on (Test, console commands, …).
@@ -9716,8 +9716,8 @@ fn server_table(
                                 }
                                 ui.spacing_mut().item_spacing.x = KEY_GAP;
                                 // Quake 3, Unreal, TeamSpeak …: the icon of the chosen game.
-                                if let (Some(icons), Some(icon)) = (opts.game_icons, s.icon_key()) {
-                                    icons.show(ui, icon, 16.0);
+                                if let Some(icons) = opts.game_icons {
+                                    icons.show(ui, s.icon_key(), 16.0);
                                 }
                                 // Room for a key on every row; the key shows on servers that
                                 // need a password to join, like HLSW.
@@ -10174,8 +10174,8 @@ fn info_panel(
                         });
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
-                            if let (Some(icons), Some(icon)) = (game_icons, s.icon_key()) {
-                                icons.show(ui, icon, 16.0);
+                            if let Some(icons) = game_icons {
+                                icons.show(ui, s.icon_key(), 16.0);
                             }
                             let r = ui.add(Label::new(text(game.clone())).wrap().sense(Sense::click()));
                             copy.menu(&r, tr!("Game"), &game);

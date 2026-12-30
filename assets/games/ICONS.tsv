@@ -190,6 +190,7 @@ GameType_UT.ico	Unreal Tournament	Steam client icon of app 13240 (Unreal Tournam
 GameType_UT2003.ico	Unreal Tournament 2003	logo of the game	none (see above)
 GameType_UT2004.ico	Unreal Tournament 2004	Steam client icon of app 13230 (Unreal Tournament 2004)	none (see above)
 GameType_UT3.ico	Unreal Tournament 3	Steam client icon of app 13210 (Unreal Tournament 3: Black Edition)	none (see above)
+GameType_Unknown.ico	Servers whose game is not recognized (yet): no answer, offline	drawn for openHLSW	GPL-3.0-or-later (like openHLSW)
 GameType_Unturned.ico	Unturned	Steam client icon of app 304930 (Unturned)	none (see above)
 GameType_UrT.ico	Urban Terror	logo of the game	none (see above)
 GameType_VRising.ico	V Rising	Steam client icon of app 1604030 (V Rising)	none (see above)

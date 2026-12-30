@@ -94,6 +94,9 @@ impl GameIcons {
     }
 }
 
+/// Icon for a server whose game is not recognized (no answer yet, offline).
+pub const UNKNOWN: &str = "Unknown";
+
 /// Icon of the server's operating system ([`openhlsw::a2s::ServerInfo::environment`]),
 /// none when it is unknown or has no icon (OpenBSD, NetBSD: unreadable at 16 px).
 /// The black Apple and iOS logos have white variants for the dark theme.
@@ -196,5 +199,12 @@ mod tests {
         }
         assert_eq!(super::icon_for_os(b'b', false), None);
         assert_eq!(super::icon_for_os(0, true), None);
+    }
+
+    /// The "game not recognized" icon has its file, so the key keeps its place in the list.
+    #[test]
+    fn unknown_icon_exists() {
+        let file = format!("{}/assets/games/GameType_{}.ico", env!("CARGO_MANIFEST_DIR"), super::UNKNOWN);
+        assert!(std::path::Path::new(&file).exists(), "no {file}");
     }
 }
