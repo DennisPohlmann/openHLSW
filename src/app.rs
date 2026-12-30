@@ -687,24 +687,20 @@ impl Server {
     }
 
     /// Ranking plugins found in the rules (HLstatsX:CE, gameWE); a server with both lists both.
-    fn ranking(&self) -> (String, String) {
-        let mut short = Vec::new();
-        let mut long = Vec::new();
-        if let Some(v) = self.rule("hlxce_version") {
-            short.push(format!("HLX:CE v{v}"));
-            long.push(format!("HLstatsX:CE v{v}"));
-        }
-        if let Some(v) = self.rule("gamewe_plugin_version") {
-            short.push(format!("gameWE v{v}"));
-            long.push(format!("gameWE v{v}"));
-        }
-        if !short.is_empty() {
-            return (short.join(", "), long.join(", "));
-        }
-        if !self.has_rules() || self.is_gamespy() {
-            (String::new(), String::new())
+    fn ranking(&self) -> String {
+        let list: Vec<String> = [
+            ("hlxce_version", "HLstatsX:CE"),
+            ("gamewe_plugin_version", "gameWE"),
+        ]
+        .into_iter()
+        .filter_map(|(k, name)| self.rule(k).map(|v| format!("{name} v{v}")))
+        .collect();
+        if !list.is_empty() {
+            list.join(", ")
+        } else if !self.has_rules() || self.is_gamespy() {
+            String::new()
         } else {
-            (tr!("None").into(), tr!("None").into())
+            tr!("None").into()
         }
     }
 
@@ -966,7 +962,7 @@ const SERVER_COLUMNS: [(Col, &str, f32); 14] = [
     (Col::Location, "Location", 128.0),
     (Col::AddOn, "AddOn", 320.0),
     (Col::AntiCheat, "Anti Cheat Tool", 72.0),
-    (Col::Ranking, "Ranking", 76.0),
+    (Col::Ranking, "Ranking", 110.0),
     (Col::Limits, "Limits", 160.0),
     (Col::Comment, "Comment", 120.0),
 ];
@@ -9905,7 +9901,7 @@ fn server_table(
                             Col::Location => (opts.locations[idx].1.clone(), 0.0),
                             Col::AddOn => (s.addons_short(), 0.0),
                             Col::AntiCheat => (s.anticheat(false), 0.0),
-                            Col::Ranking => (s.ranking().0, 0.0),
+                            Col::Ranking => (s.ranking(), 0.0),
                             Col::Limits => (s.limits(), 0.0),
                             Col::Comment => (s.comment.clone(), 0.0),
                             Col::GameName | Col::GameAddress => (String::new(), 0.0),
@@ -10100,7 +10096,7 @@ fn server_table(
                             cell(&mut row, s.anticheat(false), red, bg, sel);
                         }
                         Col::Ranking => {
-                            cell(&mut row, s.ranking().0, red, bg, sel);
+                            cell(&mut row, s.ranking(), red, bg, sel);
                         }
                         Col::Limits => {
                             cell(&mut row, s.limits(), red, bg, sel);
@@ -10332,7 +10328,7 @@ fn sorted_servers(
             Col::Location => natural_cmp(&locations[a].1, &locations[b].1),
             Col::AddOn => natural_cmp(&x.addons_short(), &y.addons_short()),
             Col::AntiCheat => natural_cmp(&x.anticheat(false), &y.anticheat(false)),
-            Col::Ranking => natural_cmp(&x.ranking().0, &y.ranking().0),
+            Col::Ranking => natural_cmp(&x.ranking(), &y.ranking()),
             Col::Limits => natural_cmp(&x.limits(), &y.limits()),
             Col::Comment => natural_cmp(&x.comment, &y.comment),
             Col::GameName => natural_cmp(&x.game_short(), &y.game_short()).then_with(name),
@@ -10599,7 +10595,7 @@ fn info_panel(
                                 ui.end_row();
                                 row(ui, &mut copy, tr!("Version"), text(i.version.clone()));
                                 row(ui, &mut copy, tr!("AddOns"), text(s.addons_short()));
-                                let ranking = s.ranking().1;
+                                let ranking = s.ranking();
                                 if !ranking.is_empty() {
                                     row(ui, &mut copy, tr!("Ranking"), text(ranking));
                                 }
@@ -15557,7 +15553,7 @@ mod tests {
         );
         assert_eq!(r.players_text(), "3 / 16");
         assert_eq!(r.addons_short(), "SMod v1.12");
-        assert_eq!(r.ranking().0, "None");
+        assert_eq!(r.ranking(), "None");
         assert_eq!(r.limits(), "None");
         assert_eq!(r.ping_text(), "Timeout (4d 08h)");
         assert_eq!(
@@ -15603,23 +15599,14 @@ mod tests {
             value: v.into(),
         };
         s.rules = vec![rule("gamewe_plugin_version", "1.4.0")];
-        assert_eq!(
-            s.ranking(),
-            ("gameWE v1.4.0".into(), "gameWE v1.4.0".into())
-        );
+        assert_eq!(s.ranking(), "gameWE v1.4.0");
         s.rules.push(rule("hlxce_version", "1.7.0"));
-        assert_eq!(
-            s.ranking(),
-            (
-                "HLX:CE v1.7.0, gameWE v1.4.0".into(),
-                "HLstatsX:CE v1.7.0, gameWE v1.4.0".into()
-            )
-        );
+        assert_eq!(s.ranking(), "HLstatsX:CE v1.7.0, gameWE v1.4.0");
         // The rule is saved with the server, so the column survives a restart.
         let saved = OpenHlswApp::saved_server(&s);
         let mut r = Server::new(2, address, &notifier);
         r.restore_last_known(&saved);
-        assert_eq!(r.ranking().0, "HLX:CE v1.7.0, gameWE v1.4.0");
+        assert_eq!(r.ranking(), "HLstatsX:CE v1.7.0, gameWE v1.4.0");
     }
 
     #[test]
