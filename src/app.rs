@@ -2180,6 +2180,8 @@ pub struct OpenHlswApp {
 
     sort: (Col, bool),
     player_sort: (PlayerCol, bool),
+    /// Sort of the users in the voice channel tree ("": the server's order).
+    voice_sort: (PlayerCol, bool),
     player_filter: String,
     /// Marked players (by name) and rules (by key): click, Ctrl+click, Shift+click.
     player_sel: Selection,
@@ -2410,6 +2412,7 @@ impl OpenHlswApp {
                 .as_ref()
                 .and_then(|(key, asc)| Some((col_from_key(key)?, *asc)))
                 .unwrap_or((Col::Index, true)),
+            voice_sort: ("", true),
             player_sort: config
                 .list_state
                 .player_sort
@@ -6449,7 +6452,8 @@ impl OpenHlswApp {
                 s.players.len(),
             );
             let flags = self.flags.as_ref();
-            list_frame(ui, p, |ui| channel_tree_view(ui, p, s, flags, &needle));
+            let sort = &mut self.voice_sort;
+            list_frame(ui, p, |ui| channel_tree_view(ui, p, s, flags, &needle, sort));
             return;
         }
         let rows: Vec<PlayerRow> = s
@@ -12553,67 +12557,216 @@ fn rcon_status_text(status: &RconStatus, p: &Palette) -> RichText {
     }
 }
 
-/// Voice servers: the channels as a tree with their users (in place of the player list).
-fn channel_tree_view(ui: &mut Ui, p: &Palette, s: &Server, flags: Option<&Flags>, needle: &str) {
+/// Voice servers: the channels as a tree with their users (in place of the player list),
+/// one sortable column per detail the server sends.
+fn channel_tree_view(
+    ui: &mut Ui,
+    p: &Palette,
+    s: &Server,
+    flags: Option<&Flags>,
+    needle: &str,
+    sort: &mut (PlayerCol, bool),
+) {
     use openhlsw::query::{TreeRow, channel_tree};
-    let tree = channel_tree(&s.channels, &s.players);
-    // Rows of exactly ROW_HEIGHT, so only the visible ones are laid out (`show_rows`).
-    ui.spacing_mut().item_spacing.y = 0.0;
-    egui::ScrollArea::both().auto_shrink(false).show_rows(
-        ui,
-        ROW_HEIGHT,
-        tree.len(),
-        |ui, range| {
-            for &(depth, row) in &tree[range] {
-                let size = egui::vec2(ui.available_width(), ROW_HEIGHT);
-                let layout = egui::Layout::left_to_right(egui::Align::Center);
-                ui.allocate_ui_with_layout(size, layout, |ui| {
-                    ui.set_height(ROW_HEIGHT);
-                    ui.add_space(4.0 + depth as f32 * 16.0);
-                    match row {
-                        TreeRow::Channel(i) => {
-                            ui.label(RichText::new(&s.channels[i].name).strong().color(p.text));
+    let columns = voice_columns(&s.players);
+    let tree = voice_rows(channel_tree(&s.channels, &s.players), &s.players, *sort);
+    let autosize = take_autosize(ui, "voice");
+    let mut autosize_request = None;
+    let fit_widths: Vec<Option<f32>> = (0..columns.len())
+        .map(|i| {
+            (autosize == Some(i)).then(|| {
+                let title = columns[i];
+                fit_column(
+                    ui,
+                    crate::i18n::t(title),
+                    tree.iter().filter_map(|&(depth, row)| {
+                        let indent = 4.0 + depth as f32 * 16.0;
+                        match row {
+                            TreeRow::Channel(c) if i == 0 => {
+                                Some((s.channels[c].name.clone(), indent))
+                            }
+                            TreeRow::Channel(_) => None,
+                            TreeRow::Player(u) if i == 0 => {
+                                Some((s.players[u].name.clone(), indent + FLAG_WIDTH + 6.0))
+                            }
+                            TreeRow::Player(u) => Some((voice_cell(&s.players[u], title), 0.0)),
                         }
-                        TreeRow::Player(i) => {
-                            let pl = &s.players[i];
-                            let hit = needle.is_empty() || pl.name.to_lowercase().contains(needle);
-                            let color = if hit { p.text } else { p.disabled_text };
-                            // Flag of the user's country (TeamSpeak 3), a gap of its size else.
-                            match flags.filter(|f| f.has(&pl.country)) {
-                                Some(f) => {
-                                    f.show(ui, &pl.country, 11.0)
-                                        .on_hover_text(pl.country.to_uppercase());
-                                }
-                                None => ui.add_space(16.5),
-                            }
-                            ui.label(RichText::new(&pl.name).color(color));
-                            // TeamSpeak 3's clientlist has neither time nor ping.
-                            let time = (pl.duration > 0.0).then(|| format_duration(pl.duration));
-                            let ping = pl.ping.map(|ms| format!("{ms} ms"));
-                            let extra: Vec<String> = time.into_iter().chain(ping).collect();
-                            if !extra.is_empty() {
-                                ui.label(RichText::new(extra.join("  ")).color(p.weak_text))
-                                    .on_hover_text(tr!("Time connected and ping"));
-                            }
-                            if !pl.details.is_empty() {
-                                let text = |(label, value): &(String, String)| {
-                                    let label = crate::i18n::t(label);
-                                    if value.is_empty() {
-                                        label.to_string()
-                                    } else {
-                                        format!("{label}: {value}")
-                                    }
-                                };
-                                let items: Vec<String> = pl.details.iter().map(text).collect();
-                                ui.label(RichText::new(items.join(" · ")).color(p.weak_text))
-                                    .on_hover_text(items.join("\n"));
-                            }
-                        }
+                    }),
+                )
+            })
+        })
+        .collect();
+    let mut table = styled_table(ui, "voice");
+    for (i, &title) in columns.iter().enumerate() {
+        let (w, min) = if i == 0 { (220.0, 80.0) } else { (80.0, 30.0) };
+        table = table.keyed_column(
+            title,
+            sized(Column::initial(w).at_least(min).clip(true), fit_widths[i]),
+        );
+    }
+    table
+        .column(Column::remainder())
+        .header(HEADER_HEIGHT, |mut h| {
+            for (i, &title) in columns.iter().enumerate() {
+                h.col(|ui| {
+                    if sort_header(ui, p, title, title, sort).0 {
+                        autosize_request = Some(i);
                     }
                 });
             }
-        },
+            h.col(|ui| {
+                header_cell(ui, p, |_| {});
+            });
+        })
+        .body(|body| {
+            body.rows(ROW_HEIGHT, tree.len(), |mut row| {
+                let (depth, item) = tree[row.index()];
+                let indent = 4.0 + depth as f32 * 16.0;
+                match item {
+                    TreeRow::Channel(c) => {
+                        let name = &s.channels[c].name;
+                        row.col(|ui| {
+                            ui.add_space(indent);
+                            ui.add(
+                                Label::new(RichText::new(name).strong().color(p.text))
+                                    .wrap_mode(fit(ui)),
+                            )
+                            .on_hover_text(name);
+                        });
+                        for _ in &columns[1..] {
+                            row.col(|_| {});
+                        }
+                    }
+                    TreeRow::Player(u) => {
+                        let pl = &s.players[u];
+                        let hit = needle.is_empty() || pl.name.to_lowercase().contains(needle);
+                        let color = if hit { p.text } else { p.disabled_text };
+                        row.col(|ui| {
+                            ui.add_space(indent);
+                            // Flag of the user's country (TeamSpeak 3), a gap of its size else.
+                            match flags.filter(|f| f.has(&pl.country)) {
+                                Some(f) => {
+                                    f.show(ui, &pl.country, FLAG_HEIGHT)
+                                        .on_hover_text(pl.country.to_uppercase());
+                                }
+                                None => ui.add_space(FLAG_WIDTH),
+                            }
+                            ui.add(
+                                Label::new(RichText::new(&pl.name).color(color))
+                                    .wrap_mode(fit(ui)),
+                            );
+                        });
+                        for &title in &columns[1..] {
+                            row.col(|ui| {
+                                let text = voice_cell(pl, title);
+                                ui.add(
+                                    Label::new(RichText::new(&text).color(color))
+                                        .wrap_mode(fit(ui)),
+                                )
+                                .on_hover_text(text);
+                            });
+                        }
+                    }
+                }
+                row.col(|_| {});
+            });
+        });
+    if let Some(i) = autosize_request {
+        request_autosize(ui, "voice", i);
+    }
+}
+
+/// Details of voice server users that can get a column, in this order (the labels the
+/// queries give, see [`openhlsw::a2s::Player::details`]).
+const VOICE_DETAILS: [&str; 14] = [
+    "Away",
+    "Idle",
+    "Talking",
+    "Microphone muted",
+    "Sound muted",
+    "No microphone",
+    "No sound device",
+    "Recording",
+    "Channel commander",
+    "Priority speaker",
+    "Admin",
+    "Comment",
+    "Platform",
+    "Version",
+];
+
+/// Columns of the channel tree: the name, then only what the server sends for any user.
+fn voice_columns(players: &[Player]) -> Vec<PlayerCol> {
+    let mut cols = vec!["Name"];
+    if players.iter().any(|p| p.duration > 0.0) {
+        cols.push("Time");
+    }
+    if players.iter().any(|p| p.ping.is_some()) {
+        cols.push("Ping");
+    }
+    cols.extend(
+        VOICE_DETAILS
+            .iter()
+            .filter(|&&d| players.iter().any(|p| p.details.iter().any(|(l, _)| l == d))),
     );
+    cols
+}
+
+/// Text of a channel tree cell; a detail without value ("Recording") shows "Yes".
+fn voice_cell(pl: &Player, col: &str) -> String {
+    match col {
+        "Name" => pl.name.clone(),
+        "Time" if pl.duration > 0.0 => format_duration(pl.duration),
+        "Ping" => pl.ping.map(|ms| ms.to_string()).unwrap_or_default(),
+        _ => match pl.details.iter().find(|(l, _)| l == col) {
+            Some((_, v)) if v.is_empty() => tr!("Yes").to_string(),
+            Some((_, v)) => v.clone(),
+            None => String::new(),
+        },
+    }
+}
+
+/// Order of two users of one channel: by time (duration), ping (number), the rest by text
+/// with numbers compared as numbers (versions, idle times); users without a value last.
+fn voice_order(a: &Player, b: &Player, sort: (PlayerCol, bool)) -> Ordering {
+    let ord = match sort.0 {
+        "Time" => a.duration.total_cmp(&b.duration),
+        "Ping" => a.ping.cmp(&b.ping),
+        col => {
+            let (x, y) = (voice_cell(a, col), voice_cell(b, col));
+            // Empty last in both directions: they hold no information to sort by.
+            match (x.is_empty(), y.is_empty()) {
+                (true, false) => return Ordering::Greater,
+                (false, true) => return Ordering::Less,
+                _ => natural_cmp(&x.to_lowercase(), &y.to_lowercase()),
+            }
+        }
+    };
+    let ord = if sort.1 { ord } else { ord.reverse() };
+    ord.then_with(|| natural_cmp(&a.name, &b.name))
+}
+
+/// The tree with the users of each channel sorted by `sort` ("" keeps the server's order);
+/// the channels keep the server's order.
+fn voice_rows(
+    mut tree: Vec<(usize, openhlsw::query::TreeRow)>,
+    players: &[Player],
+    sort: (PlayerCol, bool),
+) -> Vec<(usize, openhlsw::query::TreeRow)> {
+    use openhlsw::query::TreeRow;
+    if sort.0.is_empty() {
+        return tree;
+    }
+    // The users of one channel follow its row without a gap.
+    for run in tree.chunk_by_mut(|a, b| {
+        matches!((a.1, b.1), (TreeRow::Player(_), TreeRow::Player(_))) && a.0 == b.0
+    }) {
+        run.sort_by(|a, b| match (a.1, b.1) {
+            (TreeRow::Player(x), TreeRow::Player(y)) => voice_order(&players[x], &players[y], sort),
+            _ => Ordering::Equal,
+        });
+    }
+    tree
 }
 
 fn format_duration(seconds: f32) -> String {
@@ -14633,6 +14786,49 @@ mod tests {
         assert_eq!((d.host.as_str(), d.port.as_str()), ("1.2.3.4:2", ""));
         new_server_frame(&ctx, &mut d, vec![egui::Event::Paste("7015 ".into())]);
         assert_eq!((d.host.as_str(), d.port.as_str()), ("1.2.3.4", "27015"));
+    }
+
+    #[test]
+    fn voice_users_sort_inside_their_channel() {
+        use openhlsw::query::{Channel, TreeRow, channel_tree};
+        let user = |name: &str, channel, version: &str, secs| Player {
+            name: name.into(),
+            channel: Some(channel),
+            duration: secs,
+            details: if version.is_empty() {
+                Vec::new()
+            } else {
+                vec![("Version".into(), version.into())]
+            },
+            ..Default::default()
+        };
+        let players = [
+            user("a", 1, "3.10.1", 50.0),
+            user("b", 2, "3.6.2", 10.0),
+            user("c", 1, "3.9.0", 70.0),
+            user("d", 1, "", 5.0),
+        ];
+        let ch = |id, name: &str| Channel {
+            id,
+            parent: 0,
+            name: name.into(),
+        };
+        let channels = [ch(1, "One"), ch(2, "Two")];
+        let names = |sort| -> Vec<String> {
+            voice_rows(channel_tree(&channels, &players), &players, sort)
+                .into_iter()
+                .map(|(_, r)| match r {
+                    TreeRow::Channel(i) => channels[i].name.clone(),
+                    TreeRow::Player(i) => players[i].name.clone(),
+                })
+                .collect()
+        };
+        assert_eq!(names(("", true)), ["One", "a", "c", "d", "Two", "b"]);
+        // Versions as numbers (3.9 before 3.10), users without one last either way.
+        assert_eq!(names(("Version", true)), ["One", "c", "a", "d", "Two", "b"]);
+        assert_eq!(names(("Version", false)), ["One", "a", "c", "d", "Two", "b"]);
+        assert_eq!(names(("Time", false)), ["One", "c", "a", "d", "Two", "b"]);
+        assert_eq!(voice_columns(&players), ["Name", "Time", "Version"]);
     }
 
     #[test]
