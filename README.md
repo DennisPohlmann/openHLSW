@@ -179,7 +179,8 @@ Layout, menus, toolbar and keyboard shortcuts like HLSW 1.4; skin Light or Dark 
 - Right-click menus like HLSW: copy (names, Steam IDs, profile URLs, rows), Steam profile,
   Global ID Database, kick and ban with a duration – Multi Kick / Multi Ban for several
   marked players. Rules: copy and change values; after the cvars, HLSW's grey server info
-  rows (`gamedir`, `gamename`, `steamid`, `clientcount`, …, `game_id`).
+  rows (`gamedir`, `gamename`, `steamid`, `clientcount`, …, `game_id`); Steam-only rows
+  such as `steamid` only for Steam games, not for TeamSpeak & co.
 
 **RCON** (Source over TCP, Half-Life 1 and Quake engines over UDP)
 - Quake engine games (Wolfenstein: Enemy Territory, ET: Legacy, Quake 2 / 3, Return to

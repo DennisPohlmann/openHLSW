@@ -98,24 +98,33 @@ impl ServerInfo {
     }
 
     /// HLSW's grey rows after the rules (cvars): the info query's fields under HLSW's
-    /// keys. Fields the protocol does not report stay empty, like in HLSW.
-    pub fn info_rules(&self) -> Vec<Rule> {
+    /// keys. `steam` (a Valve A2S answer) gets all of them, empty where the server does not
+    /// report one, like in HLSW. Other games and voice servers only get the rows that fit
+    /// them: no Steam IDs, VAC or tags, and the game folder or bots only when reported.
+    pub fn info_rules(&self, steam: bool) -> Vec<Rule> {
         let opt = |v: Option<u64>| v.map(|v| v.to_string()).unwrap_or_default();
         let app_id = self.real_app_id();
+        let folder = steam || !self.folder.is_empty();
+        let bots = steam || self.bots > 0;
         [
-            ("gamedir", self.folder.clone()),
-            ("gamename", self.game.clone()),
-            ("steamid", opt((app_id != 0).then_some(app_id.into()))),
-            ("clientcount", self.players.to_string()),
-            ("clientmax", self.max_players.to_string()),
-            ("botcount", self.bots.to_string()),
-            ("secure", u8::from(self.vac).to_string()),
-            ("server_steam_id", opt(self.steam_id)),
-            ("game_tag", self.keywords.clone().unwrap_or_default()),
-            ("game_id", opt(self.game_id)),
+            (folder, "gamedir", self.folder.clone()),
+            (true, "gamename", self.game.clone()),
+            (
+                steam,
+                "steamid",
+                opt((app_id != 0).then_some(app_id.into())),
+            ),
+            (true, "clientcount", self.players.to_string()),
+            (true, "clientmax", self.max_players.to_string()),
+            (bots, "botcount", self.bots.to_string()),
+            (steam, "secure", u8::from(self.vac).to_string()),
+            (steam, "server_steam_id", opt(self.steam_id)),
+            (steam, "game_tag", self.keywords.clone().unwrap_or_default()),
+            (steam, "game_id", opt(self.game_id)),
         ]
         .into_iter()
-        .map(|(key, value)| Rule {
+        .filter(|(show, ..)| *show)
+        .map(|(_, key, value)| Rule {
             key: key.to_owned(),
             value,
         })
@@ -859,7 +868,7 @@ mod tests {
             ..ServerInfo::default()
         };
         let rows: Vec<(String, String)> = info
-            .info_rules()
+            .info_rules(true)
             .into_iter()
             .map(|r| (r.key, r.value))
             .collect();
@@ -877,10 +886,37 @@ mod tests {
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()));
         assert_eq!(rows, expected);
-        // Protocols without a Steam AppID (GameSpy …): empty, not "0".
-        let other = ServerInfo::default().info_rules();
+        // A2S without a Steam AppID: empty, not "0".
+        let other = ServerInfo::default().info_rules(true);
         assert_eq!(other[2].value, "");
         assert_eq!(other[6].value, "0");
+        // TeamSpeak & co.: no Steam rows, no empty game folder, no bots it never reports.
+        let keys = |i: &ServerInfo| {
+            i.info_rules(false)
+                .into_iter()
+                .map(|r| r.key)
+                .collect::<Vec<_>>()
+        };
+        let voice = ServerInfo {
+            game: "TeamSpeak 3".into(),
+            ..ServerInfo::default()
+        };
+        assert_eq!(keys(&voice), ["gamename", "clientcount", "clientmax"]);
+        let quake = ServerInfo {
+            folder: "etmain".into(),
+            bots: 2,
+            ..ServerInfo::default()
+        };
+        assert_eq!(
+            keys(&quake),
+            [
+                "gamedir",
+                "gamename",
+                "clientcount",
+                "clientmax",
+                "botcount"
+            ]
+        );
     }
 
     #[test]

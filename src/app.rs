@@ -6432,8 +6432,8 @@ impl OpenHlswApp {
                 let info_rules = idx
                     .map(|i| &self.servers[i])
                     .filter(|s| !s.is_offline())
-                    .and_then(|s| s.info.as_ref())
-                    .map(|info| info.info_rules())
+                    .and_then(|s| Some((s.info.as_ref()?, s.protocol() == Protocol::A2s)))
+                    .map(|(info, a2s)| info.info_rules(a2s && !info.gamespy))
                     .unwrap_or_default();
                 let rule_server = idx.map(|i| {
                     let s = &self.servers[i];
