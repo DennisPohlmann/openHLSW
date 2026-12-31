@@ -49,7 +49,8 @@ use crate::iddb::{self, IdDb, IdEntry, IdKind};
 use crate::native_window::NativeWindow;
 use crate::server_io::{self, Field};
 use crate::settings::{
-    DialogResult, OnConnect, Settings, SettingsDialog, SettingsTab, SoundEvent, StartupSelection,
+    ConsoleLayout, ConsoleTabConfig, DialogResult, OnConnect, Settings, SettingsDialog,
+    SettingsTab, SoundEvent, StartupSelection,
 };
 use crate::theme::{self, Palette, RowsContextMenu, Theme, menu_text};
 use crate::typeahead::TypeAhead;
@@ -2129,15 +2130,16 @@ pub struct OpenHlswApp {
     list_order: Vec<ServerId>,
     /// Queries paused because we minimized for a game (OnConnect::MinimizeNoTraffic).
     paused_for_game: bool,
-    console_input_id: Option<egui::Id>,
-    console_autoscroll: bool,
-    /// "S" of the chat, and what it showed at its end when it last scrolled there.
-    chat_autoscroll: bool,
-    chat_end_key: Option<u64>,
-    /// What the console showed at its end when it last scrolled there (see console_tab).
-    console_end_key: Option<u64>,
-    /// Find bar of the Rcon console.
-    console_find: Option<ConsoleFind>,
+    /// Inputs and scroll state of console and chat: the main window's, swapped with an
+    /// area's while the big console window draws that area (see `console_pane`).
+    console_io: ConsoleIo,
+    /// Tabs of the big console window and the one shown.
+    console_tabs: Vec<ConsoleTab>,
+    console_tab: usize,
+    /// Area of the shown tab that gets the find shortcuts (last clicked).
+    console_pane: usize,
+    /// The window was open last frame (opening it shows the selected server there).
+    console_window_open: bool,
     address_input: String,
     /// Selected server and its address the address field was last filled with: a change
     /// fills the field again, a list refresh does not overwrite what the user types.
@@ -2174,7 +2176,6 @@ pub struct OpenHlswApp {
     port_mapper: PortMapper,
     /// Last answer of the router to the forwarding (None: not asked / switched off).
     port_mapping: Option<Result<PortMapping, String>>,
-    chat_input: String,
     ban_input: String,
     ban_minutes: u32,
 
@@ -2190,9 +2191,7 @@ pub struct OpenHlswApp {
     rule_sort: (usize, bool),
     rules_filter: String,
     tab: Tab,
-    console_input: String,
     history: Vec<String>,
-    history_pos: Option<usize>,
     show_about: bool,
     /// Program icon for the About window (loaded when it is first opened).
     about_icon: Option<egui::TextureHandle>,
@@ -2233,6 +2232,56 @@ pub struct OpenHlswApp {
     saved_list_state: config::ListState,
     /// Tab open when the program was closed: opened in the first frame, like a click on it.
     restore_tab: Option<Tab>,
+}
+
+/// What console and chat keep per place they are shown in: the Console/Chat tabs of the
+/// main window and each area of the big console window.
+struct ConsoleIo {
+    console_input: String,
+    /// Position in the command history while Up/Down walk through it.
+    history_pos: Option<usize>,
+    console_input_id: Option<egui::Id>,
+    console_autoscroll: bool,
+    /// What the console showed at its end when it last scrolled there (see console_tab).
+    console_end_key: Option<u64>,
+    /// Find bar of the Rcon console.
+    console_find: Option<ConsoleFind>,
+    chat_input: String,
+    /// "S" of the chat, and what it showed at its end when it last scrolled there.
+    chat_autoscroll: bool,
+    chat_end_key: Option<u64>,
+}
+
+impl Default for ConsoleIo {
+    fn default() -> Self {
+        Self {
+            console_input: String::new(),
+            history_pos: None,
+            console_input_id: None,
+            console_autoscroll: true,
+            console_end_key: None,
+            console_find: None,
+            chat_input: String::new(),
+            chat_autoscroll: true,
+            chat_end_key: None,
+        }
+    }
+}
+
+/// A tab of the big console window: its arrangement and the server of each area (the
+/// areas the arrangement does not show keep theirs for when it shows them again).
+#[derive(Default)]
+struct ConsoleTab {
+    layout: ConsoleLayout,
+    panes: [ConsolePane; 4],
+}
+
+#[derive(Default)]
+struct ConsolePane {
+    server: Option<ServerId>,
+    io: ConsoleIo,
+    /// The saved RCON password was tried once for this area (not again after Disconnect).
+    login_tried: bool,
 }
 
 /// Find bar of the Rcon console.
@@ -2372,12 +2421,11 @@ impl OpenHlswApp {
             geo_requests: VecDeque::new(),
             list_order: Vec::new(),
             paused_for_game: false,
-            console_input_id: None,
-            console_autoscroll: true,
-            chat_autoscroll: true,
-            chat_end_key: None,
-            console_end_key: None,
-            console_find: None,
+            console_io: ConsoleIo::default(),
+            console_tabs: Vec::new(),
+            console_tab: 0,
+            console_pane: 0,
+            console_window_open: false,
             address_input: String::new(),
             address_shown: None,
             add_game: None,
@@ -2398,7 +2446,6 @@ impl OpenHlswApp {
             log_keys: Default::default(),
             port_mapper,
             port_mapping: None,
-            chat_input: String::new(),
             ban_input: String::new(),
             ban_minutes: 0,
             traffic: Traffic {
@@ -2432,9 +2479,7 @@ impl OpenHlswApp {
                 .unwrap_or((0, true)),
             rules_filter: String::new(),
             tab: Tab::RconConfig,
-            console_input: String::new(),
             history: config::history_to_save(&config.console_history),
-            history_pos: None,
             show_about: false,
             about_icon: None,
             toolbar_icons: crate::toolbar_icons::ToolbarIcons::load(&cc.egui_ctx),
@@ -2566,7 +2611,11 @@ impl OpenHlswApp {
 
     /// The servers to save: entries typed into the address field count only after "Add".
     fn saved_servers(servers: &[Server]) -> Vec<SavedServer> {
-        servers.iter().filter(|s| !s.draft).map(Self::saved_server).collect()
+        servers
+            .iter()
+            .filter(|s| !s.draft)
+            .map(Self::saved_server)
+            .collect()
     }
 
     fn saved_server(s: &Server) -> SavedServer {
@@ -2698,7 +2747,9 @@ impl OpenHlswApp {
     /// Removes the entry still being typed, so that no unknown server is left in the list.
     /// Answers to its address are ignored from then on (they come for its id).
     fn drop_editable_draft(&mut self) {
-        let Some(id) = self.editable_draft() else { return };
+        let Some(id) = self.editable_draft() else {
+            return;
+        };
         self.servers.retain(|s| s.id != id);
         self.draft_id = None;
         if self.selected == Some(id) {
@@ -2725,7 +2776,9 @@ impl OpenHlswApp {
         // A new entry for the changed address, so that answers to the old one do not count.
         self.drop_editable_draft();
         let input = self.address_input.trim().to_string();
-        let Some(address) = self.typed_address(&input) else { return };
+        let Some(address) = self.typed_address(&input) else {
+            return;
+        };
         if self.servers.iter().any(|s| s.address == address) {
             return;
         }
@@ -2735,7 +2788,7 @@ impl OpenHlswApp {
         }
         self.draft_id = Some(id);
         self.selected = Some(id);
-        self.history_pos = None;
+        self.console_io.history_pos = None;
         // The field keeps what is typed (see `refill_address`).
         self.address_shown = self.server(id).map(|s| (id, s.address.to_string()));
         self.scroll_to_selected = true;
@@ -4189,7 +4242,7 @@ impl OpenHlswApp {
                 }
                 if self.selected != Some(id) {
                     self.selected = Some(id);
-                    self.history_pos = None;
+                    self.console_io.history_pos = None;
                     self.refresh(id, true);
                     self.save_config();
                 }
@@ -4725,7 +4778,7 @@ impl OpenHlswApp {
                 }
             }
             Action::SendConsole(id) => {
-                let command = self.console_input.trim().to_string();
+                let command = self.console_io.console_input.trim().to_string();
                 if command.is_empty() {
                     return;
                 }
@@ -4736,8 +4789,8 @@ impl OpenHlswApp {
                         self.save_config();
                     }
                 }
-                self.history_pos = None;
-                self.console_input.clear();
+                self.console_io.history_pos = None;
+                self.console_io.console_input.clear();
                 if let Some(s) = self.server_mut(id) {
                     s.use_typed_rcon_password();
                     s.rcon_send(command, RconTag::Console);
@@ -4961,11 +5014,11 @@ impl OpenHlswApp {
                 }
             }
             Action::Say(id) => {
-                let text = self.chat_input.trim().replace('"', "'");
+                let text = self.console_io.chat_input.trim().replace('"', "'");
                 if text.is_empty() {
                     return;
                 }
-                self.chat_input.clear();
+                self.console_io.chat_input.clear();
                 if let Some(s) = self.server_mut(id) {
                     // Show the message right away: the server log may not reach us (no Get
                     // Log, firewall, NAT). If it does, its echo only confirms this line.
@@ -5455,7 +5508,7 @@ impl OpenHlswApp {
             if i.key_pressed(Key::F3) {
                 if self.find.is_some() {
                     actions.push(Action::FindNext);
-                } else if let Some(f) = &mut self.console_find {
+                } else if let Some(f) = &mut self.console_io.console_find {
                     f.pos += 1;
                     f.scroll = true;
                 }
@@ -5465,7 +5518,10 @@ impl OpenHlswApp {
                 Key::F,
             )) {
                 self.tab = Tab::Console;
-                self.console_find.get_or_insert_with(Default::default).focus = true;
+                self.console_io
+                    .console_find
+                    .get_or_insert_with(Default::default)
+                    .focus = true;
             }
             if i.key_pressed(Key::F6)
                 && let Some(id) = selected
@@ -6453,7 +6509,9 @@ impl OpenHlswApp {
             );
             let flags = self.flags.as_ref();
             let sort = &mut self.voice_sort;
-            list_frame(ui, p, |ui| channel_tree_view(ui, p, s, flags, &needle, sort));
+            list_frame(ui, p, |ui| {
+                channel_tree_view(ui, p, s, flags, &needle, sort)
+            });
             return;
         }
         let rows: Vec<PlayerRow> = s
@@ -6654,11 +6712,11 @@ impl OpenHlswApp {
 
     /// Tab completion of the console input ("Complete" button / Tab key).
     fn complete_console_input(&mut self, idx: usize, ctx: &egui::Context) {
-        let (completed, candidates) = autocomplete(&self.console_input, &self.history);
+        let (completed, candidates) = autocomplete(&self.console_io.console_input, &self.history);
         if let Some(text) = completed {
-            self.console_input = text;
-            if let Some(input_id) = self.console_input_id {
-                cursor_to_end(ctx, input_id, &self.console_input);
+            self.console_io.console_input = text;
+            if let Some(input_id) = self.console_io.console_input_id {
+                cursor_to_end(ctx, input_id, &self.console_io.console_input);
             }
         }
         if candidates.len() > 1 {
@@ -6670,7 +6728,7 @@ impl OpenHlswApp {
         let id = self.servers[idx].id;
         // Tab key: must be handled before the TextEdit so it does not move the focus.
         if self.settings.autocomplete
-            && let Some(input_id) = self.console_input_id
+            && let Some(input_id) = self.console_io.console_input_id
             && ui.ctx().memory(|m| m.has_focus(input_id))
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab))
         {
@@ -6703,12 +6761,12 @@ impl OpenHlswApp {
                         options_changed = true;
                     }
                 }
-                let finding = self.console_find.is_some();
+                let finding = self.console_io.console_find.is_some();
                 if toggle_button(ui, p, "/", finding)
                     .on_hover_text(tr!("Find\tCtrl+Shift+F, F3"))
                     .clicked()
                 {
-                    self.console_find = if finding {
+                    self.console_io.console_find = if finding {
                         None
                     } else {
                         Some(ConsoleFind {
@@ -6720,7 +6778,7 @@ impl OpenHlswApp {
             });
 
         // Find bar above the console output.
-        if let Some(find) = &mut self.console_find {
+        if let Some(find) = &mut self.console_io.console_find {
             let mut close = false;
             egui::Panel::top("console_find")
                 .frame(Frame::new().inner_margin(Margin {
@@ -6771,7 +6829,7 @@ impl OpenHlswApp {
                     });
                 });
             if close {
-                self.console_find = None;
+                self.console_io.console_find = None;
             }
         }
         if options_changed {
@@ -6779,11 +6837,11 @@ impl OpenHlswApp {
         }
 
         let mut complete = false;
-        let input = &mut self.console_input;
+        let input = &mut self.console_io.console_input;
         let history = &self.history;
-        let history_pos = &mut self.history_pos;
-        let input_id = &mut self.console_input_id;
-        let autoscroll = &mut self.console_autoscroll;
+        let history_pos = &mut self.console_io.history_pos;
+        let input_id = &mut self.console_io.console_input_id;
+        let autoscroll = &mut self.console_io.console_autoscroll;
         let big_window = &mut self.console_window;
         egui::Panel::bottom("console_input")
             .frame(Frame::new().inner_margin(Margin {
@@ -6952,13 +7010,14 @@ impl OpenHlswApp {
                 (format!("{time} {text}"), l.kind)
             })
             .collect();
-        let autoscroll = self.console_autoscroll;
+        let autoscroll = self.console_io.console_autoscroll;
         // One read-only text area: scrolling, mouse selection, Ctrl+A / Ctrl+C and the
         // right-click menu work like in any text field. Lines keep their HLSW colours.
         let mut text = String::new();
         let mut job = egui::text::LayoutJob::default();
         let font = TextStyle::Monospace.resolve(ui.style());
         let needle = self
+            .console_io
             .console_find
             .as_ref()
             .map(|f| f.text.clone())
@@ -6969,7 +7028,7 @@ impl OpenHlswApp {
             .iter()
             .map(|(l, _)| find_ascii_ci(l, &needle).len())
             .sum();
-        let current = match &mut self.console_find {
+        let current = match &mut self.console_io.console_find {
             Some(f) if hit_count > 0 => {
                 f.pos %= hit_count;
                 Some(f.pos)
@@ -7016,7 +7075,7 @@ impl OpenHlswApp {
             );
             text.push_str(&piece);
         }
-        let scroll_line = match &mut self.console_find {
+        let scroll_line = match &mut self.console_io.console_find {
             Some(f) if f.scroll => {
                 f.scroll = false;
                 current.and_then(|c| hits.get(c).copied())
@@ -7025,7 +7084,7 @@ impl OpenHlswApp {
         };
         // Jumping to a hit stops the auto scroll, or it would pull the view back down.
         if scroll_line.is_some() {
-            self.console_autoscroll = false;
+            self.console_io.console_autoscroll = false;
         }
         let autoscroll = autoscroll && scroll_line.is_none();
         // stick_to_bottom alone lets go of the end after a click into the text (the caret
@@ -7042,8 +7101,8 @@ impl OpenHlswApp {
             }
             h.finish()
         });
-        let to_end = end_key.is_some() && end_key != self.console_end_key;
-        self.console_end_key = end_key;
+        let to_end = end_key.is_some() && end_key != self.console_io.console_end_key;
+        self.console_io.console_end_key = end_key;
         job.wrap.max_width = f32::INFINITY;
         let job = std::sync::Arc::new(job);
         egui::CentralPanel::default()
@@ -7160,6 +7219,7 @@ impl OpenHlswApp {
     /// note meanwhile.
     fn console_window(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         if !self.console_window {
+            self.console_window_open = false;
             // Closed (×, window button or the note's button): remember its size.
             if let Some(size) = self.console_window_size.take() {
                 self.settings.view.console_window_size = [size.x.round(), size.y.round()];
@@ -7167,12 +7227,19 @@ impl OpenHlswApp {
             }
             return;
         }
-        let idx = self.selected_index();
-        let title = match idx.and_then(|i| self.servers[i].info.as_ref()) {
-            Some(info) if !info.name.is_empty() => {
-                format!("openHLSW {} – {}", tr!("Console"), info.name)
+        if !self.console_window_open {
+            // Just opened: the tabs of last time, and the selected server in one of them.
+            self.console_window_open = true;
+            if self.console_tabs.is_empty() {
+                self.load_console_tabs();
             }
-            _ => format!("openHLSW {}", tr!("Console")),
+            if let Some(id) = self.selected {
+                self.show_in_console_tabs(id, false);
+            }
+        }
+        let title = match self.console_tab_title(self.console_tab) {
+            Some(name) => format!("openHLSW {} – {}", tr!("Console"), name),
+            None => format!("openHLSW {}", tr!("Console")),
         };
         // The start size only: it must not follow the window while it is resized, or egui
         // sends the (one frame old) size back to the window every frame.
@@ -7224,13 +7291,12 @@ impl OpenHlswApp {
             self.console_window_size = Some(size);
         }
         let p = self.settings.theme.palette();
-        let idx = self.selected_index();
         let mut actions = Vec::new();
         egui::CentralPanel::default()
             .frame(Frame::new().fill(p.window).inner_margin(Margin::same(6)))
             .show(ui, |ui| {
                 ui.push_id("console_window", |ui| {
-                    self.console_window_view(ui, &p, idx, &mut actions)
+                    self.console_tabs_view(ui, &p, &mut actions)
                 })
             });
         for action in actions {
@@ -7250,19 +7316,371 @@ impl OpenHlswApp {
         ctx.request_repaint_after(Duration::from_millis(500));
     }
 
+    /// Tabs of the big console window: the tab row with the arrangements on the right,
+    /// then the areas of the shown tab.
+    fn console_tabs_view(&mut self, ui: &mut Ui, p: &Palette, actions: &mut Vec<Action>) {
+        if self.console_tabs.is_empty() {
+            self.console_tabs.push(ConsoleTab::default());
+        }
+        self.console_tab = self.console_tab.min(self.console_tabs.len() - 1);
+        let mut changed = false;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let mut close = None;
+            for t in 0..self.console_tabs.len() {
+                let title = self
+                    .console_tab_title(t)
+                    .unwrap_or_else(|| tr!("Tab {n}", n = t + 1));
+                let galley = WidgetText::from(title).into_galley(
+                    ui,
+                    Some(TextWrapMode::Extend),
+                    f32::INFINITY,
+                    TextStyle::Body,
+                );
+                let size = galley.size() + egui::vec2(8.0 + 16.0, 4.0);
+                let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+                let x_rect = egui::Rect::from_center_size(
+                    egui::pos2(rect.right() - 10.0, rect.center().y),
+                    egui::vec2(14.0, 14.0),
+                );
+                let x_resp = ui
+                    .interact(
+                        x_rect,
+                        ui.make_persistent_id(("close_tab", t)),
+                        Sense::click(),
+                    )
+                    .on_hover_text(tr!("Close tab"));
+                let painter = ui.painter();
+                if t == self.console_tab {
+                    painter.rect_filled(rect, 0.0, p.list_bg);
+                    painter.rect_stroke(
+                        rect,
+                        0.0,
+                        Stroke::new(1.0, p.list_border),
+                        StrokeKind::Inside,
+                    );
+                } else {
+                    if resp.hovered() || x_resp.hovered() {
+                        painter.rect_filled(rect, 0.0, p.hover_bg);
+                    }
+                    painter.vline(
+                        rect.right() - 0.5,
+                        rect.y_range().shrink(3.0),
+                        Stroke::new(1.0, p.list_border),
+                    );
+                }
+                if x_resp.hovered() {
+                    painter.rect_filled(x_rect, 2.0, p.button_hover_bg);
+                }
+                painter.galley(rect.min + egui::vec2(4.0, 2.0), galley, p.text);
+                painter.text(
+                    x_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "×",
+                    egui::FontId::proportional(12.0),
+                    p.weak_text,
+                );
+                if x_resp.clicked() || resp.middle_clicked() {
+                    close = Some(t);
+                } else if resp.clicked() && self.console_tab != t {
+                    self.console_tab = t;
+                    self.console_pane = 0;
+                    changed = true;
+                }
+            }
+            if let Some(t) = close {
+                self.console_tabs.remove(t);
+                if self.console_tab > t || self.console_tab >= self.console_tabs.len() {
+                    self.console_tab = self.console_tab.saturating_sub(1);
+                }
+                if self.console_tabs.is_empty() {
+                    self.console_tabs.push(ConsoleTab::default());
+                }
+                changed = true;
+            }
+            ui.add_space(4.0);
+            if ui
+                .add(Button::new("+").min_size(egui::vec2(22.0, 18.0)))
+                .on_hover_text(tr!("New tab"))
+                .clicked()
+            {
+                self.console_tabs.push(ConsoleTab::default());
+                self.console_tab = self.console_tabs.len() - 1;
+                self.console_pane = 0;
+                changed = true;
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let tab = &mut self.console_tabs[self.console_tab];
+                for layout in ConsoleLayout::ALL.into_iter().rev() {
+                    if layout_button(ui, p, layout, tab.layout == layout)
+                        .on_hover_text(crate::i18n::t(layout.name()))
+                        .clicked()
+                        && tab.layout != layout
+                    {
+                        tab.layout = layout;
+                        changed = true;
+                    }
+                }
+                ui.add_space(4.0);
+                ui.label(tr!("Arrangement:"));
+            });
+        });
+        ui.add_space(4.0);
+
+        let t = self.console_tab;
+        let layout = self.console_tabs[t].layout;
+        let areas = layout.areas();
+        self.console_pane = self.console_pane.min(areas.len() - 1);
+        let rect = ui.available_rect_before_wrap();
+        for (k, area) in areas.iter().enumerate() {
+            let pane_rect = layout_area_rect(rect, *area, 6.0);
+            changed |= self.console_pane(ui, p, k, pane_rect, areas.len() > 1);
+        }
+        ui.allocate_rect(rect, Sense::hover());
+        if changed {
+            self.store_console_tabs();
+            actions.push(Action::SaveConfig);
+        }
+    }
+
+    /// One area of the shown tab: the server chooser, then console and chat of that
+    /// server. Returns whether another server was chosen.
+    fn console_pane(
+        &mut self,
+        ui: &mut Ui,
+        p: &Palette,
+        k: usize,
+        rect: egui::Rect,
+        framed: bool,
+    ) -> bool {
+        let t = self.console_tab;
+        let active = self.console_pane == k;
+        if ui.input(|i| {
+            i.pointer.any_pressed()
+                && i.pointer
+                    .interact_pos()
+                    .is_some_and(|pos| rect.contains(pos))
+        }) {
+            self.console_pane = k;
+        }
+        let ctx = ui.ctx().clone();
+        let mut changed = false;
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(rect)
+                .id_salt(("console_pane", t, k)),
+            |ui| {
+                ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+                let inner = if framed {
+                    let stroke = if active {
+                        Stroke::new(1.0, p.button_hover_border)
+                    } else {
+                        Stroke::new(1.0, p.list_border)
+                    };
+                    ui.painter()
+                        .rect_stroke(rect, 0.0, stroke, StrokeKind::Inside);
+                    rect.shrink(4.0)
+                } else {
+                    rect
+                };
+                ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+                    let current = self.console_tabs[t].panes[k].server;
+                    let idx = current.and_then(|id| self.index_of(id));
+                    let mut chosen = None;
+                    ui.horizontal(|ui| {
+                        ui.label(tr!("Server:"));
+                        let text = idx.map_or_else(
+                            || tr!("Choose a server").to_string(),
+                            |i| server_label(&self.servers[i]),
+                        );
+                        egui::ComboBox::from_id_salt("pane_server")
+                            .selected_text(text)
+                            .width((ui.available_width() - 4.0).clamp(120.0, 420.0))
+                            .height(400.0)
+                            .show_ui(ui, |ui| {
+                                for s in &self.servers {
+                                    if ui
+                                        .selectable_label(current == Some(s.id), server_label(s))
+                                        .clicked()
+                                    {
+                                        chosen = Some(s.id);
+                                    }
+                                }
+                            });
+                    });
+                    if let Some(id) = chosen.filter(|id| current != Some(*id)) {
+                        self.console_tabs[t].panes[k] = ConsolePane {
+                            server: Some(id),
+                            ..Default::default()
+                        };
+                        changed = true;
+                    }
+                    ui.add_space(2.0);
+                    let Some(idx) = self.console_tabs[t].panes[k]
+                        .server
+                        .and_then(|id| self.index_of(id))
+                    else {
+                        ui.add_enabled_ui(false, |ui| {
+                            ui.label(tr!("Choose the server for this area above."))
+                        });
+                        return;
+                    };
+                    // Log in with the saved password, so that every area works right away
+                    // (the main window only does that for the selected server).
+                    let s = &self.servers[idx];
+                    if !self.console_tabs[t].panes[k].login_tried
+                        && s.rcon_status == RconStatus::Unknown
+                        && !s.rcon_password.is_empty()
+                        && s.supports_rcon()
+                    {
+                        self.console_tabs[t].panes[k].login_tried = true;
+                        let id = s.id;
+                        self.apply(Action::RconTest(id), &ctx);
+                    }
+                    // Console and chat draw from (and their actions use) the main window's
+                    // inputs: this area's are swapped in meanwhile.
+                    std::mem::swap(&mut self.console_io, &mut self.console_tabs[t].panes[k].io);
+                    let mut actions = Vec::new();
+                    self.console_window_view(ui, p, idx, active, &mut actions);
+                    for action in actions {
+                        self.apply(action, &ctx);
+                    }
+                    if let Some(tab) = self.console_tabs.get_mut(t) {
+                        std::mem::swap(&mut self.console_io, &mut tab.panes[k].io);
+                    }
+                });
+            },
+        );
+        changed
+    }
+
+    /// Name of a console tab: its first server, and how many more it shows.
+    fn console_tab_title(&self, t: usize) -> Option<String> {
+        let tab = self.console_tabs.get(t)?;
+        let names: Vec<String> = tab.panes[..tab.layout.areas().len()]
+            .iter()
+            .filter_map(|pane| self.server(pane.server?))
+            .map(|s| {
+                let name = s.info.as_ref().map_or("", |i| i.name.trim());
+                let name = if name.is_empty() {
+                    s.address.to_string()
+                } else {
+                    name.to_string()
+                };
+                // Long server names would push the other tabs out of the window.
+                match name.char_indices().nth(32) {
+                    Some((i, _)) => format!("{}…", &name[..i]),
+                    None => name,
+                }
+            })
+            .collect();
+        let first = names.first()?;
+        Some(match names.len() {
+            1 => first.clone(),
+            n => format!("{first}  +{}", n - 1),
+        })
+    }
+
+    /// Show this server in the console window: the tab that already shows it, else the
+    /// empty single area of the shown tab, else a new tab. `new_tab` always opens a new one.
+    fn show_in_console_tabs(&mut self, id: ServerId, new_tab: bool) {
+        if !new_tab {
+            // The shown tab first: it stays if it already shows the server.
+            let order = std::iter::once(self.console_tab)
+                .chain((0..self.console_tabs.len()).filter(|t| *t != self.console_tab));
+            for t in order {
+                let Some(tab) = self.console_tabs.get(t) else {
+                    continue;
+                };
+                if let Some(k) = tab.panes[..tab.layout.areas().len()]
+                    .iter()
+                    .position(|pane| pane.server == Some(id))
+                {
+                    self.console_tab = t;
+                    self.console_pane = k;
+                    return;
+                }
+            }
+            if let Some(tab) = self.console_tabs.get_mut(self.console_tab)
+                && let Some(k) = tab.panes[..tab.layout.areas().len()]
+                    .iter()
+                    .position(|pane| {
+                        pane.server
+                            .is_none_or(|s| self.servers.iter().all(|x| x.id != s))
+                    })
+            {
+                tab.panes[k] = ConsolePane {
+                    server: Some(id),
+                    ..Default::default()
+                };
+                self.console_pane = k;
+                self.store_console_tabs();
+                return;
+            }
+        }
+        let mut tab = ConsoleTab::default();
+        tab.panes[0].server = Some(id);
+        self.console_tabs.push(tab);
+        self.console_tab = self.console_tabs.len() - 1;
+        self.console_pane = 0;
+        self.store_console_tabs();
+    }
+
+    /// The saved tabs, with the servers of this list found by their address.
+    // shortcut: servers are found by address in the current list only; areas whose server
+    // is in another list come back empty.
+    fn load_console_tabs(&mut self) {
+        let saved = self.settings.view.console_tabs.clone();
+        self.console_tabs = saved
+            .iter()
+            .map(|c| {
+                let mut tab = ConsoleTab {
+                    layout: c.layout,
+                    ..Default::default()
+                };
+                for (pane, address) in tab.panes.iter_mut().zip(&c.servers) {
+                    pane.server = self
+                        .servers
+                        .iter()
+                        .find(|s| !address.is_empty() && s.address.to_string() == *address)
+                        .map(|s| s.id);
+                }
+                tab
+            })
+            .collect();
+        self.console_tab = self.settings.view.console_tab;
+    }
+
+    fn store_console_tabs(&mut self) {
+        self.settings.view.console_tabs = self
+            .console_tabs
+            .iter()
+            .map(|tab| ConsoleTabConfig {
+                layout: tab.layout,
+                servers: tab
+                    .panes
+                    .iter()
+                    .map(|pane| {
+                        pane.server
+                            .and_then(|id| self.server(id))
+                            .map(|s| s.address.to_string())
+                            .unwrap_or_default()
+                    })
+                    .collect(),
+            })
+            .collect();
+        self.settings.view.console_tab = self.console_tab;
+    }
+
     fn console_window_view(
         &mut self,
         ui: &mut Ui,
         p: &Palette,
-        idx: Option<usize>,
+        idx: usize,
+        active: bool,
         actions: &mut Vec<Action>,
     ) {
-        let Some(idx) = idx else {
-            ui.add_enabled_ui(false, |ui| {
-                ui.label(tr!("Select a server in the list first."))
-            });
-            return;
-        };
         if !self.servers[idx].supports_rcon() {
             ui.add_enabled_ui(false, |ui| {
                 ui.label(tr!("RCON is not supported for this game"))
@@ -7298,17 +7716,23 @@ impl OpenHlswApp {
             });
         }
         ui.add_space(4.0);
-        // The find shortcuts of the main window, for this window.
+        // The find shortcuts of the main window, for the area last clicked.
         ui.input_mut(|i| {
+            if !active {
+                return;
+            }
             use egui::{KeyboardShortcut, Modifiers};
             if i.consume_shortcut(&KeyboardShortcut::new(
                 Modifiers::COMMAND | Modifiers::SHIFT,
                 Key::F,
             )) {
-                self.console_find.get_or_insert_with(Default::default).focus = true;
+                self.console_io
+                    .console_find
+                    .get_or_insert_with(Default::default)
+                    .focus = true;
             }
             if i.key_pressed(Key::F3)
-                && let Some(f) = &mut self.console_find
+                && let Some(f) = &mut self.console_io.console_find
             {
                 f.pos += 1;
                 f.scroll = true;
@@ -7357,12 +7781,27 @@ impl OpenHlswApp {
         ui.add_space(4.0);
         ui.label(tr!("Console and chat are open in their own window."));
         ui.add_space(4.0);
-        if ui
-            .add(Button::new(tr!("Back to the main window")).min_size(egui::vec2(80.0, 18.0)))
-            .clicked()
-        {
-            self.console_window = false;
-        }
+        ui.horizontal(|ui| {
+            if let Some(id) = self.selected
+                && ui
+                    .add(Button::new(tr!("Show there")).min_size(egui::vec2(80.0, 18.0)))
+                    .on_hover_text(tr!("Show the selected server in the console window"))
+                    .clicked()
+            {
+                self.show_in_console_tabs(id, false);
+                self.store_console_tabs();
+                let console = egui::ViewportId::from_hash_of("console_window");
+                ui.ctx()
+                    .send_viewport_cmd_to(console, egui::ViewportCommand::Focus);
+                ui.ctx().request_repaint_of(console);
+            }
+            if ui
+                .add(Button::new(tr!("Back to the main window")).min_size(egui::vec2(80.0, 18.0)))
+                .clicked()
+            {
+                self.console_window = false;
+            }
+        });
         // Keep the panel height stable when switching tabs.
         ui.allocate_space(ui.available_size());
     }
@@ -7755,8 +8194,8 @@ impl OpenHlswApp {
                 }
             });
 
-        let input = &mut self.chat_input;
-        let autoscroll = &mut self.chat_autoscroll;
+        let input = &mut self.console_io.chat_input;
+        let autoscroll = &mut self.console_io.chat_autoscroll;
         let big_window = &mut self.console_window;
         egui::Panel::bottom("chat_input")
             .frame(Frame::new().inner_margin(Margin {
@@ -7811,7 +8250,7 @@ impl OpenHlswApp {
 
         let s = &self.servers[idx];
         let show_date = self.settings.chat.show_date;
-        let autoscroll = self.chat_autoscroll;
+        let autoscroll = self.console_io.chat_autoscroll;
         // stick_to_bottom alone lets go of the end after scrolling up and only takes hold
         // again exactly at the end. So with S on, a new line, switching S on or another
         // server scroll to the end in any case (like the console).
@@ -7824,8 +8263,8 @@ impl OpenHlswApp {
             }
             h.finish()
         });
-        let to_end = end_key.is_some() && end_key != self.chat_end_key;
-        self.chat_end_key = end_key;
+        let to_end = end_key.is_some() && end_key != self.console_io.chat_end_key;
+        self.console_io.chat_end_key = end_key;
         egui::CentralPanel::default().frame(Frame::new()).show(ui, |ui| {
             list_frame(ui, p, |ui| {
                 if s.log_target.is_none() && s.chat.is_empty() {
@@ -11751,9 +12190,10 @@ fn players_table(
                     title,
                     list.iter().map(|r| match title {
                         "#" => (format!("{:02}", number(r)), 0.0),
-                        "Name" if data.flags.is_some_and(|f| f.has(&r.country)) => {
-                            (r.player.name.clone(), FLAG_WIDTH + ui.spacing().item_spacing.x)
-                        }
+                        "Name" if data.flags.is_some_and(|f| f.has(&r.country)) => (
+                            r.player.name.clone(),
+                            FLAG_WIDTH + ui.spacing().item_spacing.x,
+                        ),
                         _ => (player_cell(r, title).0, 0.0),
                     }),
                 )
@@ -12652,8 +13092,7 @@ fn channel_tree_view(
                                 None => ui.add_space(FLAG_WIDTH),
                             }
                             ui.add(
-                                Label::new(RichText::new(&pl.name).color(color))
-                                    .wrap_mode(fit(ui)),
+                                Label::new(RichText::new(&pl.name).color(color)).wrap_mode(fit(ui)),
                             );
                         });
                         for &title in &columns[1..] {
@@ -12704,11 +13143,11 @@ fn voice_columns(players: &[Player]) -> Vec<PlayerCol> {
     if players.iter().any(|p| p.ping.is_some()) {
         cols.push("Ping");
     }
-    cols.extend(
-        VOICE_DETAILS
+    cols.extend(VOICE_DETAILS.iter().filter(|&&d| {
+        players
             .iter()
-            .filter(|&&d| players.iter().any(|p| p.details.iter().any(|(l, _)| l == d))),
-    );
+            .any(|p| p.details.iter().any(|(l, _)| l == d))
+    }));
     cols
 }
 
@@ -13499,9 +13938,8 @@ fn password_field(ui: &mut Ui, text: &mut String, hide: bool, width: f32) -> egu
         let chars = buf.as_str().chars().count();
         // tiny invisible glyphs, spaced so that all of them together are as wide as the dots
         let glyph_font = egui::FontId::new(1.0, font.family.clone());
-        let (line_height, glyph) = ui.fonts_mut(|f| {
-            (f.row_height(&font), f.glyph_width(&glyph_font, '\u{25CF}'))
-        });
+        let (line_height, glyph) =
+            ui.fonts_mut(|f| (f.row_height(&font), f.glyph_width(&glyph_font, '\u{25CF}')));
         let spacing = (span / chars.max(1) as f32 - glyph).max(0.0);
         let mut job = egui::text::LayoutJob::default();
         job.append(
@@ -13729,6 +14167,57 @@ fn toggle_button(ui: &mut Ui, p: &Palette, label: &str, on: bool) -> egui::Respo
         p.text,
     );
     response
+}
+
+/// One area of a console tab's arrangement in `rect`, with `gap` between neighbours.
+fn layout_area_rect(rect: egui::Rect, [l, t, r, b]: [f32; 4], gap: f32) -> egui::Rect {
+    let x = |f: f32| rect.left() + f * rect.width();
+    let y = |f: f32| rect.top() + f * rect.height();
+    let half = gap / 2.0;
+    egui::Rect::from_min_max(
+        egui::pos2(
+            x(l) + if l > 0.0 { half } else { 0.0 },
+            y(t) + if t > 0.0 { half } else { 0.0 },
+        ),
+        egui::pos2(
+            x(r) - if r < 1.0 { half } else { 0.0 },
+            y(b) - if b < 1.0 { half } else { 0.0 },
+        ),
+    )
+}
+
+/// Button with a small picture of an arrangement of the console window.
+fn layout_button(ui: &mut Ui, p: &Palette, layout: ConsoleLayout, on: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(24.0, 18.0), Sense::click());
+    let (bg, border) = if on {
+        (p.button_active_bg, p.button_hover_border)
+    } else if response.hovered() {
+        (p.button_hover_bg, p.button_hover_border)
+    } else {
+        (p.button_bg, p.button_border)
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, 0.0, bg);
+    painter.rect_stroke(rect, 0.0, Stroke::new(1.0, border), StrokeKind::Inside);
+    let inner = rect.shrink2(egui::vec2(4.0, 3.0));
+    for area in layout.areas() {
+        let r = layout_area_rect(inner, *area, 2.0);
+        painter.rect_filled(r, 0.0, if on { p.text } else { p.weak_text });
+    }
+    response
+}
+
+/// Server name with its address, for choosing a server.
+fn server_label(s: &Server) -> String {
+    match s
+        .info
+        .as_ref()
+        .map(|i| i.name.trim())
+        .filter(|n| !n.is_empty())
+    {
+        Some(name) => format!("{name}  ({})", s.address),
+        None => s.address.to_string(),
+    }
 }
 
 /// Height of the draggable divider between console and chat in the big console window.
@@ -14826,7 +15315,10 @@ mod tests {
         assert_eq!(names(("", true)), ["One", "a", "c", "d", "Two", "b"]);
         // Versions as numbers (3.9 before 3.10), users without one last either way.
         assert_eq!(names(("Version", true)), ["One", "c", "a", "d", "Two", "b"]);
-        assert_eq!(names(("Version", false)), ["One", "a", "c", "d", "Two", "b"]);
+        assert_eq!(
+            names(("Version", false)),
+            ["One", "a", "c", "d", "Two", "b"]
+        );
         assert_eq!(names(("Time", false)), ["One", "c", "a", "d", "Two", "b"]);
         assert_eq!(voice_columns(&players), ["Name", "Time", "Version"]);
     }
@@ -14977,9 +15469,16 @@ mod tests {
     #[test]
     fn typed_entries_are_saved_only_after_add() {
         let (notifier, _events) = Notifier::new(egui::Context::default());
-        let added = Server::new(1, ServerAddress::parse("203.0.113.10:27015").unwrap(), &notifier);
-        let mut typed =
-            Server::new(2, ServerAddress::parse("203.0.113.11:27015").unwrap(), &notifier);
+        let added = Server::new(
+            1,
+            ServerAddress::parse("203.0.113.10:27015").unwrap(),
+            &notifier,
+        );
+        let mut typed = Server::new(
+            2,
+            ServerAddress::parse("203.0.113.11:27015").unwrap(),
+            &notifier,
+        );
         typed.draft = true;
         assert!(!added.editable_draft());
         assert!(typed.editable_draft());
@@ -16055,6 +16554,38 @@ mod tests {
         let (text, cands) = autocomplete("mp_w", &[]);
         assert_eq!(text, None); // mp_warmup_end / mp_winlimit share only "mp_w"
         assert!(cands.len() >= 2);
+    }
+
+    #[test]
+    fn console_layouts_fill_the_window() {
+        let rect = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(900.0, 600.0));
+        for layout in ConsoleLayout::ALL {
+            let areas = layout.areas();
+            assert!((1..=4).contains(&areas.len()), "{layout:?}");
+            let rects: Vec<_> = areas
+                .iter()
+                .map(|a| layout_area_rect(rect, *a, 0.0))
+                .collect();
+            // No gaps and no overlaps: the areas add up to the window.
+            let sum: f32 = rects.iter().map(|r| r.area()).sum();
+            assert!((sum - rect.area()).abs() < 1.0, "{layout:?}");
+            for (i, a) in rects.iter().enumerate() {
+                assert!(rect.expand(0.01).contains_rect(*a), "{layout:?}");
+                for b in &rects[i + 1..] {
+                    assert!(a.intersect(*b).area() < 0.01, "{layout:?}");
+                }
+            }
+            // With a gap the areas stay apart.
+            let gapped: Vec<_> = areas
+                .iter()
+                .map(|a| layout_area_rect(rect, *a, 6.0))
+                .collect();
+            for (i, a) in gapped.iter().enumerate() {
+                for b in &gapped[i + 1..] {
+                    assert!(!a.intersects(*b), "{layout:?}");
+                }
+            }
+        }
     }
 
     #[test]

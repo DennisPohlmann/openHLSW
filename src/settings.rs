@@ -754,6 +754,110 @@ impl ViewOptions {
     }
 }
 
+/// A tab of the big console window, as saved: its arrangement and the address of the
+/// server in each area ("" for none).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ConsoleTabConfig {
+    pub layout: ConsoleLayout,
+    pub servers: Vec<String>,
+}
+
+/// How a tab of the big console window arranges its one to four areas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConsoleLayout {
+    #[default]
+    One,
+    Columns2,
+    Rows2,
+    LeftOneRightTwo,
+    LeftTwoRightOne,
+    TopOneBottomTwo,
+    TopTwoBottomOne,
+    Columns3,
+    Rows3,
+    Grid4,
+}
+
+impl ConsoleLayout {
+    pub const ALL: [ConsoleLayout; 10] = [
+        ConsoleLayout::One,
+        ConsoleLayout::Columns2,
+        ConsoleLayout::Rows2,
+        ConsoleLayout::LeftOneRightTwo,
+        ConsoleLayout::LeftTwoRightOne,
+        ConsoleLayout::TopOneBottomTwo,
+        ConsoleLayout::TopTwoBottomOne,
+        ConsoleLayout::Columns3,
+        ConsoleLayout::Rows3,
+        ConsoleLayout::Grid4,
+    ];
+
+    /// The areas as (left, top, right, bottom) shares of the window, in the order the
+    /// servers of a tab fill them.
+    pub fn areas(self) -> &'static [[f32; 4]] {
+        const T: f32 = 1.0 / 3.0;
+        match self {
+            Self::One => &[[0.0, 0.0, 1.0, 1.0]],
+            Self::Columns2 => &[[0.0, 0.0, 0.5, 1.0], [0.5, 0.0, 1.0, 1.0]],
+            Self::Rows2 => &[[0.0, 0.0, 1.0, 0.5], [0.0, 0.5, 1.0, 1.0]],
+            Self::LeftOneRightTwo => &[
+                [0.0, 0.0, 0.5, 1.0],
+                [0.5, 0.0, 1.0, 0.5],
+                [0.5, 0.5, 1.0, 1.0],
+            ],
+            Self::LeftTwoRightOne => &[
+                [0.0, 0.0, 0.5, 0.5],
+                [0.0, 0.5, 0.5, 1.0],
+                [0.5, 0.0, 1.0, 1.0],
+            ],
+            Self::TopOneBottomTwo => &[
+                [0.0, 0.0, 1.0, 0.5],
+                [0.0, 0.5, 0.5, 1.0],
+                [0.5, 0.5, 1.0, 1.0],
+            ],
+            Self::TopTwoBottomOne => &[
+                [0.0, 0.0, 0.5, 0.5],
+                [0.5, 0.0, 1.0, 0.5],
+                [0.0, 0.5, 1.0, 1.0],
+            ],
+            Self::Columns3 => &[
+                [0.0, 0.0, T, 1.0],
+                [T, 0.0, 2.0 * T, 1.0],
+                [2.0 * T, 0.0, 1.0, 1.0],
+            ],
+            Self::Rows3 => &[
+                [0.0, 0.0, 1.0, T],
+                [0.0, T, 1.0, 2.0 * T],
+                [0.0, 2.0 * T, 1.0, 1.0],
+            ],
+            Self::Grid4 => &[
+                [0.0, 0.0, 0.5, 0.5],
+                [0.5, 0.0, 1.0, 0.5],
+                [0.0, 0.5, 0.5, 1.0],
+                [0.5, 0.5, 1.0, 1.0],
+            ],
+        }
+    }
+
+    /// Name for the tooltip (English: the key of the translation).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::One => "One server",
+            Self::Columns2 => "Two side by side",
+            Self::Rows2 => "Two one above the other",
+            Self::LeftOneRightTwo => "One on the left, two on the right",
+            Self::LeftTwoRightOne => "Two on the left, one on the right",
+            Self::TopOneBottomTwo => "One at the top, two at the bottom",
+            Self::TopTwoBottomOne => "Two at the top, one at the bottom",
+            Self::Columns3 => "Three side by side",
+            Self::Rows3 => "Three one above the other",
+            Self::Grid4 => "Four, two by two",
+        }
+    }
+}
+
 /// What the View menu shows or hides.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -773,6 +877,9 @@ pub struct ViewOptions {
     /// the console above the chat (0.2–0.9), and its size.
     pub console_window_split: f32,
     pub console_window_size: [f32; 2],
+    /// Its tabs (arrangement and server addresses of the areas) and the one shown.
+    pub console_tabs: Vec<ConsoleTabConfig>,
+    pub console_tab: usize,
     /// Main window: its normal size in points (not maximized), which "Restore" and the
     /// next start use, and whether it was maximized.
     pub window_size: [f32; 2],
@@ -803,6 +910,8 @@ impl Default for ViewOptions {
             ping_graph: true,
             console_window_split: 0.75,
             console_window_size: [1000.0, 720.0],
+            console_tabs: Vec::new(),
+            console_tab: 0,
             window_size: DEFAULT_WINDOW_SIZE,
             window_maximized: true,
             window_pos: None,
