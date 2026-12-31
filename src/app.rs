@@ -7500,16 +7500,17 @@ impl OpenHlswApp {
                             .height(400.0)
                             .show_ui(ui, |ui| {
                                 for s in &self.servers {
-                                    // Only servers whose console can work; the others greyed
-                                    // out with the reason.
+                                    // Servers without working RCON are greyed with the reason; only
+                                    // games without RCON cannot be chosen, the others get the login.
                                     let missing = console_rcon_missing(s);
                                     let mut label = RichText::new(server_label(s));
                                     if let Some(why) = missing {
                                         label =
-                                            RichText::new(format!("{}  – {why}", server_label(s)));
+                                            RichText::new(format!("{}  – {why}", server_label(s)))
+                                                .color(p.weak_text);
                                     }
                                     let r = ui
-                                        .add_enabled_ui(missing.is_none(), |ui| {
+                                        .add_enabled_ui(s.supports_rcon(), |ui| {
                                             ui.selectable_label(current == Some(s.id), label)
                                         })
                                         .inner;

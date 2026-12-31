@@ -228,7 +228,8 @@ Rcon Config, Console, Chat, Ban List and Change Level, connected to a local test
   them: one, two side by side or one above the other, one on the left or right with two on the
   other side, one at the top or bottom with two on the other side, three side by side or one
   above the other, or four (two by two). Each area chooses its server in its own list (servers
-  without RCON, without a password or with a wrong one are greyed out with the reason), logs in
+  without a password or with a wrong one are greyed with the reason but can be chosen to log
+  in there; games without RCON cannot be chosen), logs in
   with the saved RCON password and keeps its own input and scroll position. Console above,
   chat below, the divider can be dragged (console 20–90 %); input, history, find and switches
   are the same as in the tabs (Ctrl+Shift+F and F3 act on the area clicked last). Opening the
