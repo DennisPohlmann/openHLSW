@@ -227,15 +227,16 @@ Rcon Config, Console, Chat, Ban List and Change Level, connected to a local test
   it). Each tab shows one to four servers side by side; the buttons at the top right arrange
   them: one, two side by side or one above the other, one on the left or right with two on the
   other side, one at the top or bottom with two on the other side, three side by side or one
-  above the other, or four (two by two). Each area chooses its server in its own list, logs in
+  above the other, or four (two by two). Each area chooses its server in its own list (servers
+  without RCON, without a password or with a wrong one are greyed out with the reason), logs in
   with the saved RCON password and keeps its own input and scroll position. Console above,
   chat below, the divider can be dragged (console 20–90 %); input, history, find and switches
   are the same as in the tabs (Ctrl+Shift+F and F3 act on the area clicked last). Opening the
   window shows the selected server (its tab, an empty area, or a new tab); "Show there" in the
   main window's Console and Chat tabs does that while it is open. Size, divider, tabs and
-  arrangements are remembered. Until RCON is connected an area shows the RCON password box
-  of Rcon Config (same password and status), afterwards only a line with the status and
-  Disconnect.
+  arrangements are remembered. Until RCON is connected an area shows only a login box in its
+  middle (same password and status as Rcon Config), afterwards a line with the status and
+  Disconnect above console and chat.
 - The main window opens maximized the first time, later exactly as it was closed:
   position, size and maximized or not ("Restore" gives the normal size and place you last
   chose; a window on a monitor that is gone is centered on the main one). Maximized and

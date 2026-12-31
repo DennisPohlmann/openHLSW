@@ -7500,10 +7500,20 @@ impl OpenHlswApp {
                             .height(400.0)
                             .show_ui(ui, |ui| {
                                 for s in &self.servers {
-                                    if ui
-                                        .selectable_label(current == Some(s.id), server_label(s))
-                                        .clicked()
-                                    {
+                                    // Only servers whose console can work; the others greyed
+                                    // out with the reason.
+                                    let missing = console_rcon_missing(s);
+                                    let mut label = RichText::new(server_label(s));
+                                    if let Some(why) = missing {
+                                        label =
+                                            RichText::new(format!("{}  – {why}", server_label(s)));
+                                    }
+                                    let r = ui
+                                        .add_enabled_ui(missing.is_none(), |ui| {
+                                            ui.selectable_label(current == Some(s.id), label)
+                                        })
+                                        .inner;
+                                    if r.clicked() {
                                         chosen = Some(s.id);
                                     }
                                 }
@@ -7702,18 +7712,9 @@ impl OpenHlswApp {
                 }
             });
         } else {
-            ui.horizontal_top(|ui| {
-                group_box(ui, p, tr!("Rcon Password"), 200.0, |ui| {
-                    rcon_password_grid(ui, p, s, actions);
-                });
-                ui.add_space(8.0);
-                ui.vertical(|ui| {
-                    ui.add_space(16.0);
-                    ui.label(tr!(
-                        "Enter the RCON password and press Test to use console and chat."
-                    ));
-                });
-            });
+            // Console and chat cannot work yet: only the login, in the middle of the area.
+            rcon_login_card(ui, p, s, actions);
+            return;
         }
         ui.add_space(4.0);
         // The find shortcuts of the main window, for the area last clicked.
@@ -12987,6 +12988,88 @@ fn rcon_password_grid(ui: &mut Ui, p: &Palette, s: &mut Server, actions: &mut Ve
         });
 }
 
+/// RCON login of an area of the console window, centred in what is left of it.
+fn rcon_login_card(ui: &mut Ui, p: &Palette, s: &mut Server, actions: &mut Vec<Action>) {
+    let avail = ui.available_rect_before_wrap();
+    let width = avail.width().min(380.0);
+    let top = (avail.center().y - 90.0).max(avail.top());
+    let rect = egui::Rect::from_min_size(
+        egui::pos2(avail.center().x - width / 2.0, top),
+        egui::vec2(width, avail.bottom() - top),
+    );
+    let id = s.id;
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+        Frame::new()
+            .fill(p.list_bg)
+            .stroke(Stroke::new(1.0, p.list_border))
+            .corner_radius(4.0)
+            .inner_margin(Margin::same(14))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 8.0;
+                ui.label(RichText::new(tr!("Rcon Password")).strong().size(15.0));
+                ui.add(
+                    Label::new(
+                        RichText::new(tr!(
+                            "Enter the RCON password and press Test to use console and chat."
+                        ))
+                        .color(p.weak_text),
+                    )
+                    .wrap(),
+                );
+                ui.horizontal(|ui| {
+                    let button = 75.0;
+                    let field = (ui.available_width() - button - 8.0).max(80.0);
+                    let pw = password_field(ui, &mut s.rcon_password, s.hide_password, field)
+                        .with_edit_menu();
+                    // Like Rcon Config: the server is only asked on Test or Enter.
+                    if pw.changed() && s.save_password {
+                        actions.push(Action::SaveConfig);
+                    }
+                    if pw.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                        actions.push(Action::RconTest(id));
+                    }
+                    if ui
+                        .add(Button::new(tr!("Test")).min_size(egui::vec2(button, 20.0)))
+                        .clicked()
+                    {
+                        actions.push(Action::RconTest(id));
+                    }
+                });
+                let status = match &s.rcon_status {
+                    RconStatus::Connecting => RichText::new(tr!("Connecting…")).color(p.weak_text),
+                    RconStatus::Error(e) => RichText::new(e.as_str()).color(p.red),
+                    other => rcon_status_text(other, p),
+                };
+                if !status.is_empty() {
+                    ui.label(status);
+                }
+                ui.horizontal(|ui| {
+                    if ui.checkbox(&mut s.hide_password, tr!("Hide")).changed() {
+                        actions.push(Action::SaveConfig);
+                    }
+                    ui.add_space(10.0);
+                    if ui
+                        .checkbox(&mut s.save_password, tr!("Save"))
+                        .on_hover_text(tr!(
+                            "Stores the password in plain text in the settings file"
+                        ))
+                        .changed()
+                    {
+                        actions.push(Action::SaveConfig);
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui
+                            .add(Button::new(tr!("Properties...")).min_size(egui::vec2(75.0, 18.0)))
+                            .clicked()
+                        {
+                            actions.push(Action::OpenDialog(props_dialog(s)));
+                        }
+                    });
+                });
+            });
+    });
+}
+
 /// Only the password verdict; connection errors stay out of the status (the console shows them).
 fn rcon_status_text(status: &RconStatus, p: &Palette) -> RichText {
     match status {
@@ -14205,6 +14288,21 @@ fn layout_button(ui: &mut Ui, p: &Palette, layout: ConsoleLayout, on: bool) -> e
         painter.rect_filled(r, 0.0, if on { p.text } else { p.weak_text });
     }
     response
+}
+
+/// Why the console window cannot use this server's RCON, if it cannot.
+fn console_rcon_missing(s: &Server) -> Option<&'static str> {
+    if !s.supports_rcon() {
+        Some(tr!("RCON is not supported for this game"))
+    } else if s.rcon_status == RconStatus::Ok {
+        None
+    } else if s.rcon_password.is_empty() {
+        Some(tr!("No RCON password set (see the Rcon Config tab)"))
+    } else if s.rcon_status == RconStatus::BadPassword {
+        Some(tr!("Bad password"))
+    } else {
+        None
+    }
 }
 
 /// Server name with its address, for choosing a server.
